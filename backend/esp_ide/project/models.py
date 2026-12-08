@@ -7,6 +7,8 @@ from enum import Enum
 from typing import Any
 from pydantic import BaseModel, Field
 
+from esp_ide.blocks.models import BlockNode, GraphEdge, NodePosition, ProjectVariable
+
 
 class GpioMode(str, Enum):
     UNASSIGNED = "unassigned"
@@ -71,22 +73,48 @@ class ProjectComponentInstance(BaseModel):
 
 
 class GraphContainer(BaseModel):
-    """Canvas-independent logical graph container (populated in Phase 2)."""
+    """Canvas-independent logical graph container (Phase 2 structured blocks & typed edges)."""
 
     id: str
     name: str
     kind: str = Field(..., description="setup, loop, event, interrupt, timer, function")
-    nodes: list[dict[str, Any]] = Field(default_factory=list)
-    edges: list[dict[str, Any]] = Field(default_factory=list)
+    nodes: list[BlockNode] = Field(default_factory=list)
+    edges: list[GraphEdge] = Field(default_factory=list)
+
+
+def _default_setup_graph() -> GraphContainer:
+    return GraphContainer(
+        id="setup",
+        name="Setup",
+        kind="setup",
+        nodes=[
+            BlockNode(
+                id="setup_entry",
+                type="entry.setup",
+                position=NodePosition(x=60, y=140),
+            )
+        ],
+    )
+
+
+def _default_loop_graph() -> GraphContainer:
+    return GraphContainer(
+        id="loop",
+        name="Loop",
+        kind="loop",
+        nodes=[
+            BlockNode(
+                id="loop_entry",
+                type="entry.loop",
+                position=NodePosition(x=60, y=140),
+            )
+        ],
+    )
 
 
 class ProjectGraphs(BaseModel):
-    setup: GraphContainer = Field(
-        default_factory=lambda: GraphContainer(id="setup", name="Setup", kind="setup")
-    )
-    loop: GraphContainer = Field(
-        default_factory=lambda: GraphContainer(id="loop", name="Loop", kind="loop")
-    )
+    setup: GraphContainer = Field(default_factory=_default_setup_graph)
+    loop: GraphContainer = Field(default_factory=_default_loop_graph)
     events: list[GraphContainer] = Field(default_factory=list)
     interrupts: list[GraphContainer] = Field(default_factory=list)
     timers: list[GraphContainer] = Field(default_factory=list)
@@ -127,6 +155,7 @@ class ProjectModel(BaseModel):
         default_factory=dict,
         description="Map of stringified logical GPIO number -> GpioConfig.",
     )
+    variables: list[ProjectVariable] = Field(default_factory=list)
     components: list[ProjectComponentInstance] = Field(default_factory=list)
     modules: list[str] = Field(default_factory=list)
     graphs: ProjectGraphs = Field(default_factory=ProjectGraphs)
@@ -138,6 +167,28 @@ class ProjectModel(BaseModel):
     def set_gpio_config(self, config: GpioConfig) -> None:
         self.gpios[str(config.gpio)] = config
         self.metadata.updated_at = datetime.now(timezone.utc).isoformat()
+
+    def all_graphs(self) -> list[GraphContainer]:
+        return [
+            self.graphs.setup,
+            self.graphs.loop,
+            *self.graphs.events,
+            *self.graphs.interrupts,
+            *self.graphs.timers,
+            *self.graphs.functions,
+        ]
+
+    def get_graph(self, graph_id: str) -> GraphContainer | None:
+        for graph in self.all_graphs():
+            if graph.id == graph_id:
+                return graph
+        return None
+
+    def get_variable(self, variable_id: str) -> ProjectVariable | None:
+        for var in self.variables:
+            if var.id == variable_id:
+                return var
+        return None
 
 
 class ProjectTreeNode(BaseModel):

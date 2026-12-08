@@ -10,6 +10,7 @@ from esp_ide.hardware.models import (
     McuDefinition,
 )
 from esp_ide.project.models import GpioMode, InitialState, ProjectModel, PullMode
+from esp_ide.validation.graph_validator import validate_graphs
 from esp_ide.validation.models import Diagnostic, DiagnosticSeverity, ValidationReport
 
 OUTPUT_REQUIRING_MODES: set[GpioMode] = {
@@ -372,6 +373,9 @@ def validate_project(
                     target_id=str(gpio_num),
                 )
             )
+
+    # 10. Validate all visual logic graphs (connections, types, cycles, variables, GPIO capabilities)
+    diagnostics.extend(validate_graphs(project, board, mcu))
 
     return _build_report(diagnostics)
 

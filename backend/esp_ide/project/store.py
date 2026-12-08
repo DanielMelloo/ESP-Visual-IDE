@@ -78,9 +78,12 @@ def build_project_tree(
 ) -> ProjectTreeNode:
     """Build the exact PRD Section 5 project tree with live GPIO status and diagnostics."""
     diag_by_gpio: dict[int, list[Diagnostic]] = {}
+    diag_by_graph: dict[str, list[Diagnostic]] = {}
     for diag in diagnostics:
         if diag.gpio is not None:
             diag_by_gpio.setdefault(diag.gpio, []).append(diag)
+        if diag.graph_id is not None:
+            diag_by_graph.setdefault(diag.graph_id, []).append(diag)
 
     gpio_children: list[ProjectTreeNode] = []
     gpio_numbers = sorted(
@@ -174,17 +177,35 @@ def build_project_tree(
                 id="graph:setup",
                 label="Setup",
                 kind="graph_setup",
-                subtitle="Inicialização (Fase 2)",
+                subtitle="Inicialização (void setup)",
                 badge=str(len(project.graphs.setup.nodes)),
+                severity=_worst_severity(diag_by_graph.get("setup", [])),
                 target_id="setup",
             ),
             ProjectTreeNode(
                 id="graph:loop",
                 label="Loop",
                 kind="graph_loop",
-                subtitle="Ciclo principal (Fase 2)",
+                subtitle="Ciclo principal (void loop)",
                 badge=str(len(project.graphs.loop.nodes)),
+                severity=_worst_severity(diag_by_graph.get("loop", [])),
                 target_id="loop",
+            ),
+            ProjectTreeNode(
+                id="section:variables",
+                label="Variáveis",
+                kind="variable_group",
+                badge=str(len(project.variables)),
+                children=[
+                    ProjectTreeNode(
+                        id=f"variable:{v.id}",
+                        label=v.name,
+                        kind="variable",
+                        subtitle=f"{'const ' if v.is_const else ''}{v.data_type.value} = {v.initial_value}",
+                        target_id=v.id,
+                    )
+                    for v in project.variables
+                ],
             ),
             ProjectTreeNode(
                 id="section:events",

@@ -1,6 +1,10 @@
 import type {
+  BlockDefinition,
+  BlockNode,
   BoardDefinition,
+  DataType,
   GpioConfig,
+  GraphEdge,
   LoadedPackage,
   ProjectFeatures,
   WorkspaceSnapshot,
@@ -26,6 +30,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const ideApi = {
   getWorkspace: () => request<WorkspaceSnapshot>("/api/workspace"),
+  getBlockCatalog: () => request<BlockDefinition[]>("/api/blocks/catalog"),
   listBoards: () => request<BoardDefinition[]>("/api/hardware/boards"),
   listPackages: () =>
     request<{ packages: LoadedPackage[]; errors: string[] }>("/api/packages"),
@@ -77,6 +82,45 @@ export const ideApi = {
     request<WorkspaceSnapshot>(`/api/project/gpios/${gpio}`, {
       method: "PUT",
       body: JSON.stringify(payload),
+    }),
+  updateGraph: (graphId: string, payload: { nodes: BlockNode[]; edges: GraphEdge[] }) =>
+    request<WorkspaceSnapshot>(`/api/project/graphs/${graphId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  createGraph: (payload: { name: string; kind: "event" | "interrupt" | "timer" | "function" }) =>
+    request<WorkspaceSnapshot>("/api/project/graphs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createVariable: (payload: {
+    name: string;
+    data_type: DataType;
+    initial_value: unknown;
+    is_const?: boolean;
+    notes?: string;
+  }) =>
+    request<WorkspaceSnapshot>("/api/project/variables", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateVariable: (
+    variableId: string,
+    payload: {
+      name?: string;
+      data_type?: DataType;
+      initial_value?: unknown;
+      is_const?: boolean;
+      notes?: string;
+    }
+  ) =>
+    request<WorkspaceSnapshot>(`/api/project/variables/${variableId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteVariable: (variableId: string) =>
+    request<WorkspaceSnapshot>(`/api/project/variables/${variableId}`, {
+      method: "DELETE",
     }),
   openProjectJson: (jsonData: unknown) =>
     request<WorkspaceSnapshot>("/api/project/open-json", {

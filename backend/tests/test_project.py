@@ -62,6 +62,7 @@ def test_project_save_load_roundtrip_and_tree(tmp_path: Path) -> None:
         "component_group",
         "graph_setup",
         "graph_loop",
+        "variable_group",
         "event_group",
         "interrupt_group",
         "timer_group",

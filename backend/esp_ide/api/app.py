@@ -14,6 +14,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from esp_ide import __version__
+from esp_ide.blocks.catalog import DEFAULT_BLOCK_CATALOG
+from esp_ide.blocks.models import (
+    BlockDefinition,
+    BlockNode,
+    DataType,
+    GraphEdge,
+    NodePosition,
+    PortKind,
+    ProjectVariable,
+)
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.hardware.registry import HardwareRegistry
@@ -22,6 +32,7 @@ from esp_ide.packages.models import LoadedPackage
 from esp_ide.project.models import (
     GpioConfig,
     GpioMode,
+    GraphContainer,
     InitialState,
     ProjectFeatures,
     ProjectModel,
@@ -89,6 +100,32 @@ class ImportPackagePathRequest(BaseModel):
     path: str = Field(..., min_length=1)
 
 
+class UpdateGraphRequest(BaseModel):
+    nodes: list[BlockNode]
+    edges: list[GraphEdge]
+
+
+class CreateVariableRequest(BaseModel):
+    name: str = Field(..., pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    data_type: DataType = DataType.INT
+    initial_value: Any = 0
+    is_const: bool = False
+    notes: str = ""
+
+
+class UpdateVariableRequest(BaseModel):
+    name: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    data_type: DataType | None = None
+    initial_value: Any = None
+    is_const: bool | None = None
+    notes: str | None = None
+
+
+class CreateGraphRequest(BaseModel):
+    name: str = Field(..., min_length=1)
+    kind: str = Field(..., pattern=r"^(event|interrupt|timer|function)$")
+
+
 class IdeRuntime:
     """Holds registries, package manager, and active project state."""
 
@@ -127,7 +164,7 @@ class IdeRuntime:
             package_id=package_id,
             description="Projeto inicial de referência na Fase 1 (ESP32 DevKit V1 30 pinos).",
         )
-        # Pre-configure GPIO2 (onboard LED) as a friendly starter example
+        # Pre-configure GPIO2 (onboard LED) and starter Blink visual logic for Setup & Loop
         project.set_gpio_config(
             GpioConfig(
                 gpio=2,
@@ -136,6 +173,200 @@ class IdeRuntime:
                 initial_state=InitialState.LOW,
                 notes="LED azul onboard da placa DOIT ESP32 DEVKIT V1.",
             )
+        )
+        project.variables = [
+            ProjectVariable(
+                id="var_interval_ms",
+                name="intervalo_ms",
+                data_type=DataType.INT,
+                initial_value=500,
+                is_const=False,
+                notes="Intervalo de piscagem do LED onboard em milissegundos.",
+            )
+        ]
+        project.graphs.setup = GraphContainer(
+            id="setup",
+            name="Setup",
+            kind="setup",
+            nodes=[
+                BlockNode(
+                    id="setup_entry",
+                    type="entry.setup",
+                    position=NodePosition(x=40, y=120),
+                ),
+                BlockNode(
+                    id="setup_serial",
+                    type="comm.serial_begin",
+                    properties={"baud_rate": "115200"},
+                    position=NodePosition(x=280, y=110),
+                ),
+                BlockNode(
+                    id="setup_gpio_ref",
+                    type="hardware.gpio_ref",
+                    properties={"gpio": 2},
+                    position=NodePosition(x=280, y=260),
+                ),
+                BlockNode(
+                    id="setup_pin_cfg",
+                    type="gpio.configure",
+                    properties={"mode": "digital_out"},
+                    position=NodePosition(x=560, y=130),
+                ),
+                BlockNode(
+                    id="setup_print",
+                    type="comm.serial_print",
+                    properties={"text": "ESP32 DevKit V1 iniciado!", "newline": True},
+                    position=NodePosition(x=840, y=130),
+                ),
+            ],
+            edges=[
+                GraphEdge(
+                    id="e_setup_1",
+                    source_node="setup_entry",
+                    source_port="exec_out",
+                    target_node="setup_serial",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+                GraphEdge(
+                    id="e_setup_2",
+                    source_node="setup_serial",
+                    source_port="exec_out",
+                    target_node="setup_pin_cfg",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+                GraphEdge(
+                    id="e_setup_gpio",
+                    source_node="setup_gpio_ref",
+                    source_port="gpio",
+                    target_node="setup_pin_cfg",
+                    target_port="gpio",
+                    kind=PortKind.GPIO_REF,
+                ),
+                GraphEdge(
+                    id="e_setup_3",
+                    source_node="setup_pin_cfg",
+                    source_port="exec_out",
+                    target_node="setup_print",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+            ],
+        )
+        project.graphs.loop = GraphContainer(
+            id="loop",
+            name="Loop",
+            kind="loop",
+            nodes=[
+                BlockNode(
+                    id="loop_entry",
+                    type="entry.loop",
+                    position=NodePosition(x=30, y=100),
+                ),
+                BlockNode(
+                    id="loop_led_ref",
+                    type="hardware.gpio_ref",
+                    properties={"gpio": 2},
+                    position=NodePosition(x=30, y=270),
+                ),
+                BlockNode(
+                    id="loop_interval_var",
+                    type="data.var_get",
+                    properties={"variable_id": "var_interval_ms"},
+                    position=NodePosition(x=280, y=290),
+                ),
+                BlockNode(
+                    id="loop_led_on",
+                    type="gpio.digital_write",
+                    properties={"level": "HIGH"},
+                    position=NodePosition(x=260, y=90),
+                ),
+                BlockNode(
+                    id="loop_delay_1",
+                    type="time.delay",
+                    properties={"ms": 500},
+                    position=NodePosition(x=540, y=90),
+                ),
+                BlockNode(
+                    id="loop_led_off",
+                    type="gpio.digital_write",
+                    properties={"level": "LOW"},
+                    position=NodePosition(x=810, y=90),
+                ),
+                BlockNode(
+                    id="loop_delay_2",
+                    type="time.delay",
+                    properties={"ms": 500},
+                    position=NodePosition(x=1090, y=90),
+                ),
+            ],
+            edges=[
+                GraphEdge(
+                    id="e_loop_1",
+                    source_node="loop_entry",
+                    source_port="exec_out",
+                    target_node="loop_led_on",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+                GraphEdge(
+                    id="e_loop_gpio_1",
+                    source_node="loop_led_ref",
+                    source_port="gpio",
+                    target_node="loop_led_on",
+                    target_port="gpio",
+                    kind=PortKind.GPIO_REF,
+                ),
+                GraphEdge(
+                    id="e_loop_2",
+                    source_node="loop_led_on",
+                    source_port="exec_out",
+                    target_node="loop_delay_1",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+                GraphEdge(
+                    id="e_loop_data_1",
+                    source_node="loop_interval_var",
+                    source_port="value",
+                    target_node="loop_delay_1",
+                    target_port="ms",
+                    kind=PortKind.DATA,
+                ),
+                GraphEdge(
+                    id="e_loop_3",
+                    source_node="loop_delay_1",
+                    source_port="exec_out",
+                    target_node="loop_led_off",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+                GraphEdge(
+                    id="e_loop_gpio_2",
+                    source_node="loop_led_ref",
+                    source_port="gpio",
+                    target_node="loop_led_off",
+                    target_port="gpio",
+                    kind=PortKind.GPIO_REF,
+                ),
+                GraphEdge(
+                    id="e_loop_4",
+                    source_node="loop_led_off",
+                    source_port="exec_out",
+                    target_node="loop_delay_2",
+                    target_port="exec_in",
+                    kind=PortKind.EXEC,
+                ),
+                GraphEdge(
+                    id="e_loop_data_2",
+                    source_node="loop_interval_var",
+                    source_port="value",
+                    target_node="loop_delay_2",
+                    target_port="ms",
+                    kind=PortKind.DATA,
+                ),
+            ],
         )
         return project
 
@@ -289,6 +520,86 @@ def create_app(
             runtime.project.metadata.author = payload.author
         if payload.features is not None:
             runtime.project.features = payload.features
+        return runtime.snapshot()
+
+    @app.get("/api/blocks/catalog", response_model=list[BlockDefinition])
+    def list_block_catalog() -> list[BlockDefinition]:
+        return DEFAULT_BLOCK_CATALOG.list_blocks()
+
+    @app.put("/api/project/graphs/{graph_id}", response_model=WorkspaceSnapshot)
+    def update_graph(graph_id: str, payload: UpdateGraphRequest) -> WorkspaceSnapshot:
+        graph = runtime.project.get_graph(graph_id)
+        if graph is None:
+            raise HTTPException(status_code=404, detail=f"Grafo '{graph_id}' não encontrado.")
+        graph.nodes = payload.nodes
+        graph.edges = payload.edges
+        return runtime.snapshot()
+
+    @app.post("/api/project/graphs", response_model=WorkspaceSnapshot)
+    def create_graph(payload: CreateGraphRequest) -> WorkspaceSnapshot:
+        slug = "".join(ch.lower() if ch.isalnum() else "_" for ch in payload.name).strip("_")
+        base_id = f"{payload.kind}_{slug or 'novo'}"
+        graph_id = base_id
+        suffix = 2
+        while runtime.project.get_graph(graph_id) is not None:
+            graph_id = f"{base_id}_{suffix}"
+            suffix += 1
+        container = GraphContainer(id=graph_id, name=payload.name.strip(), kind=payload.kind)
+        if payload.kind == "event":
+            runtime.project.graphs.events.append(container)
+        elif payload.kind == "interrupt":
+            runtime.project.graphs.interrupts.append(container)
+        elif payload.kind == "timer":
+            runtime.project.graphs.timers.append(container)
+        elif payload.kind == "function":
+            runtime.project.graphs.functions.append(container)
+        return runtime.snapshot()
+
+    @app.post("/api/project/variables", response_model=WorkspaceSnapshot)
+    def create_variable(payload: CreateVariableRequest) -> WorkspaceSnapshot:
+        if any(v.name == payload.name for v in runtime.project.variables):
+            raise HTTPException(
+                status_code=400, detail=f"Já existe uma variável chamada '{payload.name}'."
+            )
+        var_id = f"var_{payload.name.lower()}"
+        suffix = 2
+        while runtime.project.get_variable(var_id) is not None:
+            var_id = f"var_{payload.name.lower()}_{suffix}"
+            suffix += 1
+        runtime.project.variables.append(
+            ProjectVariable(
+                id=var_id,
+                name=payload.name,
+                data_type=payload.data_type,
+                initial_value=payload.initial_value,
+                is_const=payload.is_const,
+                notes=payload.notes,
+            )
+        )
+        return runtime.snapshot()
+
+    @app.put("/api/project/variables/{variable_id}", response_model=WorkspaceSnapshot)
+    def update_variable(variable_id: str, payload: UpdateVariableRequest) -> WorkspaceSnapshot:
+        var = runtime.project.get_variable(variable_id)
+        if var is None:
+            raise HTTPException(status_code=404, detail=f"Variável '{variable_id}' não encontrada.")
+        updates = payload.model_dump(exclude_unset=True)
+        if "name" in updates and updates["name"] != var.name:
+            if any(v.name == updates["name"] for v in runtime.project.variables):
+                raise HTTPException(
+                    status_code=400, detail=f"Já existe uma variável chamada '{updates['name']}'."
+                )
+        updated = var.model_copy(update=updates)
+        idx = next(i for i, v in enumerate(runtime.project.variables) if v.id == variable_id)
+        runtime.project.variables[idx] = updated
+        return runtime.snapshot()
+
+    @app.delete("/api/project/variables/{variable_id}", response_model=WorkspaceSnapshot)
+    def delete_variable(variable_id: str) -> WorkspaceSnapshot:
+        before = len(runtime.project.variables)
+        runtime.project.variables = [v for v in runtime.project.variables if v.id != variable_id]
+        if len(runtime.project.variables) == before:
+            raise HTTPException(status_code=404, detail=f"Variável '{variable_id}' não encontrada.")
         return runtime.snapshot()
 
     @app.put("/api/project/gpios/{gpio_number}", response_model=WorkspaceSnapshot)

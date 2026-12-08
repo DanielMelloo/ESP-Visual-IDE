@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Timer,
+  Variable,
   Zap,
   Blocks,
   Box,
@@ -21,7 +22,9 @@ import type { ProjectTreeNode, SelectionTarget } from "../types/ide";
 interface ProjectTreeProps {
   tree: ProjectTreeNode;
   selection: SelectionTarget;
+  activeGraphId: string;
   onSelect: (target: SelectionTarget) => void;
+  onOpenGraph: (graphId: string) => void;
   onNotifySection?: (message: string) => void;
 }
 
@@ -43,12 +46,19 @@ function getNodeIcon(kind: string): React.ReactNode {
       return <Play size={14} />;
     case "graph_loop":
       return <RefreshCw size={14} />;
+    case "variable_group":
+    case "variable":
+      return <Variable size={14} />;
     case "event_group":
+    case "graph_event":
     case "interrupt_group":
+    case "graph_interrupt":
       return <Zap size={14} />;
     case "timer_group":
+    case "graph_timer":
       return <Timer size={14} />;
     case "function_group":
+    case "graph_function":
       return <GitBranch size={14} />;
     case "module_group":
       return <Blocks size={14} />;
@@ -78,13 +88,16 @@ function filterTree(node: ProjectTreeNode, query: string): ProjectTreeNode | nul
 export const ProjectTree: React.FC<ProjectTreeProps> = ({
   tree,
   selection,
+  activeGraphId,
   onSelect,
+  onOpenGraph,
   onNotifySection,
 }) => {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     "project:root": true,
     "section:gpios": true,
+    "section:variables": true,
   });
 
   const filteredTree = useMemo(() => filterTree(tree, search.trim()), [tree, search]);
@@ -102,6 +115,16 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
       selection.kind === "gpio" &&
       Number(node.target_id) === selection.gpio
     ) {
+      return true;
+    }
+    if (
+      node.kind === "variable" &&
+      selection.kind === "variable" &&
+      node.target_id === selection.variableId
+    ) {
+      return true;
+    }
+    if (node.kind.startsWith("graph_") && node.target_id === activeGraphId) {
       return true;
     }
     return false;
@@ -122,6 +145,14 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
     }
     if (node.kind === "gpio" && node.target_id !== null && node.target_id !== undefined) {
       onSelect({ kind: "gpio", gpio: Number(node.target_id) });
+      return;
+    }
+    if (node.kind === "variable" && node.target_id) {
+      onSelect({ kind: "variable", variableId: node.target_id });
+      return;
+    }
+    if (node.kind.startsWith("graph_") && node.target_id) {
+      onOpenGraph(node.target_id);
       return;
     }
     if (node.children.length > 0) {

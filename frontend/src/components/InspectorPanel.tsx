@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Blocks,
   CheckCircle2,
   Cpu,
   Info,
   ShieldCheck,
+  Trash2,
+  Variable,
   XCircle,
 } from "lucide-react";
 import type {
+  BlockDefinition,
+  BlockNode,
+  DataType,
   GpioConfig,
   GpioMode,
+  GraphContainer,
   InitialState,
   Provenance,
   PullMode,
@@ -19,6 +26,7 @@ import type {
 
 interface InspectorPanelProps {
   workspace: WorkspaceSnapshot;
+  catalog: BlockDefinition[];
   selection: SelectionTarget;
   onUpdateGpio: (gpio: number, patch: Partial<GpioConfig>) => Promise<void>;
   onUpdateProject: (patch: {
@@ -27,6 +35,20 @@ interface InspectorPanelProps {
     author?: string;
     features?: WorkspaceSnapshot["project"]["features"];
   }) => Promise<void>;
+  onUpdateBlock: (graphId: string, nodeId: string, patch: Partial<BlockNode>) => Promise<void>;
+  onDeleteBlock: (graphId: string, nodeId: string) => Promise<void>;
+  onUpdateVariable: (
+    variableId: string,
+    patch: {
+      name?: string;
+      data_type?: DataType;
+      initial_value?: unknown;
+      is_const?: boolean;
+      notes?: string;
+    }
+  ) => Promise<void>;
+  onDeleteVariable: (variableId: string) => Promise<void>;
+  onFocusBlock: (graphId: string, nodeId?: string) => void;
 }
 
 const GPIO_MODES: Array<{ value: GpioMode; label: string }> = [
@@ -72,11 +94,24 @@ const ProvenanceCard: React.FC<{ provenance: Provenance }> = ({ provenance }) =>
   </div>
 );
 
+function findGraph(workspace: WorkspaceSnapshot, graphId: string): GraphContainer | undefined {
+  const g = workspace.project.graphs;
+  return [g.setup, g.loop, ...g.events, ...g.interrupts, ...g.timers, ...g.functions].find(
+    (item) => item.id === graphId
+  );
+}
+
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   workspace,
+  catalog,
   selection,
   onUpdateGpio,
   onUpdateProject,
+  onUpdateBlock,
+  onDeleteBlock,
+  onUpdateVariable,
+  onDeleteVariable,
+  onFocusBlock,
 }) => {
   const { project, board, mcu, validation } = workspace;
 
@@ -361,6 +396,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   <span>Blocos de lógica</span>
                   <span className="mono">{currentGpioCfg.block_ids.length}</span>
                 </div>
+                {currentGpioCfg.block_ids.length > 0 && (
+                  <div className="chip-row">
+                    {currentGpioCfg.block_ids.map((ref) => {
+                      const [gId, nId] = ref.split(":");
+                      return (
+                        <button
+                          key={ref}
+                          className="chip accent chip-btn"
+                          onClick={() => onFocusBlock(gId, nId)}
+                          title="Abrir este bloco no editor visual"
+                        >
+                          {ref}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="kv-row">
                   <span>Referência no esquema</span>
                   <span className="mono">{currentGpioCfg.schematic_ref ?? "—"}</span>
@@ -598,6 +650,331 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
           </>
         )}
+
+        {selection.kind === "block" && (() => {
+          const graph = findGraph(workspace, selection.graphId);
+          const node = graph?.nodes.find((n) => n.id === selection.nodeId);
+          if (!graph || !node) {
+            return <div className="empty-hint">Bloco não encontrado no grafo atual.</div>;
+          }
+          const def = catalog.find((c) => c.type === node.type);
+          const diags = validation.diagnostics.filter(
+            (d) => d.graph_id === graph.id && d.node_id === node.id
+          );
+          const exposedGpios = (board?.pins ?? [])
+            .filter((p) => p.kind === "gpio" && p.gpio !== null && p.gpio !== undefined)
+            .sort((a, b) => (a.gpio as number) - (b.gpio as number));
+
+          const updateProp = (key: string, value: unknown) => {
+            void onUpdateBlock(graph.id, node.id, {
+              properties: { ...node.properties, [key]: value },
+            });
+          };
+
+          return (
+            <>
+              <div className="inspector-hero">
+                <div className="hero-title">
+                  <Blocks size={16} />
+                  <span>{def?.title ?? node.type}</span>
+                </div>
+                <span className="mono muted">
+                  {node.type} · grafo {graph.name}
+                </span>
+              </div>
+
+              {diags.length > 0 && (
+                <div className="inspector-card">
+                  <div className="card-title">Diagnósticos do Bloco</div>
+                  <div className="diag-stack">
+                    {diags.map((d, idx) => (
+                      <div key={`${d.code}-${idx}`} className={`mini-diag sev-${d.severity}`}>
+                        <div className="mini-diag-head">
+                          {d.severity === "error" ? (
+                            <XCircle size={13} />
+                          ) : d.severity === "warning" ? (
+                            <AlertTriangle size={13} />
+                          ) : (
+                            <Info size={13} />
+                          )}
+                          <span className="mono">{d.code}</span>
+                        </div>
+                        <p>{d.message}</p>
+                        {d.suggestion && <small>{d.suggestion}</small>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="inspector-card">
+                <div className="card-title">Propriedades do Bloco</div>
+
+                <label className="field">
+                  <span>Rótulo personalizado</span>
+                  <input
+                    type="text"
+                    value={node.label ?? ""}
+                    placeholder={def?.title ?? ""}
+                    onChange={(e) =>
+                      void onUpdateBlock(graph.id, node.id, { label: e.target.value || null })
+                    }
+                  />
+                </label>
+
+                {def?.properties.map((prop) => {
+                  const val = node.properties[prop.key] ?? prop.default ?? "";
+                  if (prop.kind === "gpio") {
+                    return (
+                      <label key={prop.key} className="field">
+                        <span>{prop.label}</span>
+                        <select
+                          value={val === null || val === undefined ? "" : String(val)}
+                          onChange={(e) =>
+                            updateProp(
+                              prop.key,
+                              e.target.value === "" ? null : Number(e.target.value)
+                            )
+                          }
+                        >
+                          <option value="">(Usar conexão gpio_ref ou selecionar...)</option>
+                          {exposedGpios.map((p) => {
+                            const g = p.gpio as number;
+                            const alias = project.gpios[String(g)]?.alias;
+                            return (
+                              <option key={g} value={String(g)}>
+                                GPIO{g} · {p.label}
+                                {alias ? ` (${alias})` : ""}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
+                    );
+                  }
+                  if (prop.kind === "variable") {
+                    return (
+                      <label key={prop.key} className="field">
+                        <span>{prop.label}</span>
+                        <select
+                          value={String(val)}
+                          onChange={(e) => updateProp(prop.key, e.target.value)}
+                        >
+                          <option value="">Selecione uma variável...</option>
+                          {project.variables.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} ({v.data_type})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  }
+                  if (prop.kind === "select") {
+                    return (
+                      <label key={prop.key} className="field">
+                        <span>{prop.label}</span>
+                        <select
+                          value={String(val)}
+                          onChange={(e) => updateProp(prop.key, e.target.value)}
+                        >
+                          {prop.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  }
+                  if (prop.kind === "boolean") {
+                    return (
+                      <label key={prop.key} className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(val)}
+                          onChange={(e) => updateProp(prop.key, e.target.checked)}
+                        />
+                        <span>{prop.label}</span>
+                      </label>
+                    );
+                  }
+                  if (prop.kind === "number") {
+                    return (
+                      <label key={prop.key} className="field">
+                        <span>{prop.label}</span>
+                        <input
+                          type="number"
+                          value={val === "" ? "" : Number(val)}
+                          min={prop.min_value ?? undefined}
+                          max={prop.max_value ?? undefined}
+                          onChange={(e) =>
+                            updateProp(
+                              prop.key,
+                              e.target.value === "" ? 0 : Number(e.target.value)
+                            )
+                          }
+                        />
+                      </label>
+                    );
+                  }
+                  return (
+                    <label key={prop.key} className="field">
+                      <span>{prop.label}</span>
+                      <input
+                        type="text"
+                        value={String(val)}
+                        onChange={(e) => updateProp(prop.key, e.target.value)}
+                      />
+                    </label>
+                  );
+                })}
+
+                <label className="field">
+                  <span>Comentário</span>
+                  <textarea
+                    rows={2}
+                    value={node.comment}
+                    onChange={(e) =>
+                      void onUpdateBlock(graph.id, node.id, { comment: e.target.value })
+                    }
+                  />
+                </label>
+
+                {!def?.singleton_in_graph && (
+                  <button
+                    className="btn-danger"
+                    onClick={() => void onDeleteBlock(graph.id, node.id)}
+                  >
+                    <Trash2 size={13} />
+                    <span>Remover bloco</span>
+                  </button>
+                )}
+              </div>
+
+              {def && (
+                <div className="inspector-card">
+                  <div className="card-title">Documentação do Bloco</div>
+                  <p className="card-note">{def.description}</p>
+                  <div className="kv-row">
+                    <span>Seguro em Interrupção (ISR)</span>
+                    <span className={`chip ${def.isr_safe ? "ok" : "warn"}`}>
+                      {def.isr_safe ? "Sim" : "Não recomendado"}
+                    </span>
+                  </div>
+                  {def.required_gpio_capability && (
+                    <div className="kv-row">
+                      <span>Capacidade GPIO exigida</span>
+                      <span className="chip accent">{def.required_gpio_capability}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          );
+        })()}
+
+        {selection.kind === "variable" && (() => {
+          const variable = project.variables.find((v) => v.id === selection.variableId);
+          if (!variable) {
+            return <div className="empty-hint">Variável não encontrada.</div>;
+          }
+          return (
+            <>
+              <div className="inspector-hero">
+                <div className="hero-title">
+                  <Variable size={16} />
+                  <span className="mono">{variable.name}</span>
+                </div>
+                <span className="mono muted">
+                  {variable.is_const ? "const " : ""}
+                  {variable.data_type}
+                </span>
+              </div>
+
+              <div className="inspector-card">
+                <div className="card-title">Configuração da Variável</div>
+                <label className="field">
+                  <span>Nome (identificador C++)</span>
+                  <input
+                    type="text"
+                    value={variable.name}
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(val)) {
+                        void onUpdateVariable(variable.id, { name: val });
+                      }
+                    }}
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Tipo de dado</span>
+                  <select
+                    value={variable.data_type}
+                    onChange={(e) =>
+                      void onUpdateVariable(variable.id, {
+                        data_type: e.target.value as DataType,
+                      })
+                    }
+                  >
+                    <option value="int">int (Inteiro)</option>
+                    <option value="float">float (Decimal)</option>
+                    <option value="bool">bool (Booleano)</option>
+                    <option value="string">string (Texto)</option>
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>Valor inicial</span>
+                  <input
+                    type="text"
+                    value={String(variable.initial_value ?? "")}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      let parsed: unknown = raw;
+                      if (variable.data_type === "int") parsed = Number.parseInt(raw, 10) || 0;
+                      else if (variable.data_type === "float")
+                        parsed = Number.parseFloat(raw) || 0;
+                      else if (variable.data_type === "bool") parsed = raw === "true";
+                      void onUpdateVariable(variable.id, { initial_value: parsed });
+                    }}
+                  />
+                </label>
+
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={variable.is_const}
+                    onChange={(e) =>
+                      void onUpdateVariable(variable.id, { is_const: e.target.checked })
+                    }
+                  />
+                  <span>Constante (somente leitura)</span>
+                </label>
+
+                <label className="field">
+                  <span>Notas</span>
+                  <textarea
+                    rows={2}
+                    value={variable.notes}
+                    onChange={(e) =>
+                      void onUpdateVariable(variable.id, { notes: e.target.value })
+                    }
+                  />
+                </label>
+
+                <button
+                  className="btn-danger"
+                  onClick={() => void onDeleteVariable(variable.id)}
+                >
+                  <Trash2 size={13} />
+                  <span>Excluir variável</span>
+                </button>
+              </div>
+            </>
+          );
+        })()}
       </div>
     </aside>
   );

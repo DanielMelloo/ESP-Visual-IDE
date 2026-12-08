@@ -6,14 +6,34 @@ import { InspectorPanel } from "./components/InspectorPanel";
 import { NewProjectModal, PackageManagerModal } from "./components/Modals";
 import { ProjectTree } from "./components/ProjectTree";
 import { TopBar } from "./components/TopBar";
-import type { GpioConfig, SelectionTarget, WorkspaceSnapshot } from "./types/ide";
+import type {
+  BlockDefinition,
+  BlockNode,
+  CenterTab,
+  DataType,
+  GpioConfig,
+  GraphContainer,
+  GraphEdge,
+  SelectionTarget,
+  WorkspaceSnapshot,
+} from "./types/ide";
 
 function nowTime(): string {
   return new Date().toLocaleTimeString("pt-BR", { hour12: false });
 }
 
+function findGraph(workspace: WorkspaceSnapshot, graphId: string): GraphContainer | undefined {
+  const g = workspace.project.graphs;
+  return [g.setup, g.loop, ...g.events, ...g.interrupts, ...g.timers, ...g.functions].find(
+    (item) => item.id === graphId
+  );
+}
+
 export const App: React.FC = () => {
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
+  const [catalog, setCatalog] = useState<BlockDefinition[]>([]);
+  const [activeTab, setActiveTab] = useState<CenterTab>("blocks");
+  const [activeGraphId, setActiveGraphId] = useState<string>("loop");
   const [selection, setSelection] = useState<SelectionTarget>({ kind: "gpio", gpio: 2 });
   const [loadingError, setLoadingError] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
@@ -26,8 +46,12 @@ export const App: React.FC = () => {
 
   const refreshWorkspace = useCallback(async () => {
     try {
-      const snap = await ideApi.getWorkspace();
+      const [snap, blocks] = await Promise.all([
+        ideApi.getWorkspace(),
+        ideApi.getBlockCatalog(),
+      ]);
       setWorkspace(snap);
+      setCatalog(blocks);
       setLoadingError(null);
     } catch (err) {
       setLoadingError(err instanceof Error ? err.message : String(err));
@@ -36,7 +60,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     void refreshWorkspace().then(() => {
-      logMessage("ESP Visual IDE (Fase 1) iniciado. Pacote ESP32 DevKit V1 carregado.");
+      logMessage("ESP Visual IDE (Fase 2) iniciado. Editor de blocos e pacote ESP32 carregados.");
     });
   }, [refreshWorkspace, logMessage]);
 
@@ -57,6 +81,98 @@ export const App: React.FC = () => {
     logMessage("Propriedades do projeto atualizadas e validadas.");
   };
 
+  const handleSaveGraph = async (
+    graphId: string,
+    nodes: BlockNode[],
+    edges: GraphEdge[]
+  ) => {
+    const snap = await ideApi.updateGraph(graphId, { nodes, edges });
+    setWorkspace(snap);
+  };
+
+  const handleCreateGraph = async (
+    name: string,
+    kind: "event" | "interrupt" | "timer" | "function"
+  ) => {
+    const snap = await ideApi.createGraph({ name, kind });
+    setWorkspace(snap);
+    const list =
+      kind === "event"
+        ? snap.project.graphs.events
+        : kind === "interrupt"
+          ? snap.project.graphs.interrupts
+          : kind === "timer"
+            ? snap.project.graphs.timers
+            : snap.project.graphs.functions;
+    const created = list[list.length - 1];
+    if (created) {
+      setActiveGraphId(created.id);
+      setActiveTab("blocks");
+      logMessage(`Área '${created.name}' (${kind}) criada.`);
+    }
+  };
+
+  const handleUpdateBlock = async (
+    graphId: string,
+    nodeId: string,
+    patch: Partial<BlockNode>
+  ) => {
+    if (!workspace) return;
+    const graph = findGraph(workspace, graphId);
+    if (!graph) return;
+    const nextNodes = graph.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n));
+    await handleSaveGraph(graphId, nextNodes, graph.edges);
+  };
+
+  const handleDeleteBlock = async (graphId: string, nodeId: string) => {
+    if (!workspace) return;
+    const graph = findGraph(workspace, graphId);
+    if (!graph) return;
+    const nextNodes = graph.nodes.filter((n) => n.id !== nodeId);
+    const nextEdges = graph.edges.filter(
+      (e) => e.source_node !== nodeId && e.target_node !== nodeId
+    );
+    await handleSaveGraph(graphId, nextNodes, nextEdges);
+    setSelection({ kind: "project" });
+    logMessage(`Bloco '${nodeId}' removido de '${graph.name}'.`);
+  };
+
+  const handleCreateVariable = async (payload: {
+    name: string;
+    data_type: DataType;
+    initial_value: unknown;
+    is_const?: boolean;
+  }) => {
+    const snap = await ideApi.createVariable(payload);
+    setWorkspace(snap);
+    const created = snap.project.variables.find((v) => v.name === payload.name);
+    if (created) {
+      setSelection({ kind: "variable", variableId: created.id });
+    }
+    logMessage(`Variável '${payload.name}' (${payload.data_type}) criada.`);
+  };
+
+  const handleUpdateVariable = async (
+    variableId: string,
+    patch: {
+      name?: string;
+      data_type?: DataType;
+      initial_value?: unknown;
+      is_const?: boolean;
+      notes?: string;
+    }
+  ) => {
+    const snap = await ideApi.updateVariable(variableId, patch);
+    setWorkspace(snap);
+  };
+
+  const handleDeleteVariable = async (variableId: string) => {
+    const snap = await ideApi.deleteVariable(variableId);
+    setWorkspace(snap);
+    setSelection({ kind: "project" });
+    logMessage("Variável removida e referências revalidadas.");
+  };
+
   const handleCreateProject = async (payload: {
     name: string;
     description: string;
@@ -65,6 +181,7 @@ export const App: React.FC = () => {
   }) => {
     const snap = await ideApi.newProject(payload);
     setWorkspace(snap);
+    setActiveGraphId("setup");
     setSelection({ kind: "board" });
     logMessage(`Novo projeto '${snap.project.metadata.name}' criado para ${payload.board_id}.`);
   };
@@ -75,6 +192,7 @@ export const App: React.FC = () => {
       const parsed = JSON.parse(text);
       const snap = await ideApi.openProjectJson(parsed);
       setWorkspace(snap);
+      setActiveGraphId("setup");
       setSelection({ kind: "project" });
       logMessage(`Projeto '${file.name}' carregado com sucesso.`);
     } catch (err) {
@@ -97,6 +215,14 @@ export const App: React.FC = () => {
     URL.revokeObjectURL(url);
     logMessage(`Projeto exportado como '${a.download}'.`);
   };
+
+  const handleFocusBlock = useCallback((graphId: string, nodeId?: string) => {
+    setActiveGraphId(graphId);
+    setActiveTab("blocks");
+    if (nodeId) {
+      setSelection({ kind: "block", graphId, nodeId });
+    }
+  }, []);
 
   if (loadingError) {
     return (
@@ -142,28 +268,58 @@ export const App: React.FC = () => {
             },
           })
         }
-        onSelectBoard={() => setSelection({ kind: "board" })}
+        onSelectBoard={() => {
+          setSelection({ kind: "board" });
+          setActiveTab("pinout");
+        }}
       />
 
       <div className="ide-middle">
         <ProjectTree
           tree={workspace.tree}
           selection={selection}
-          onSelect={setSelection}
+          activeGraphId={activeGraphId}
+          onSelect={(target) => {
+            setSelection(target);
+            if (target.kind === "board" || target.kind === "gpio") {
+              if (activeTab !== "pinout" && activeTab !== "matrix") {
+                setActiveTab("pinout");
+              }
+            }
+          }}
+          onOpenGraph={(graphId) => {
+            setActiveGraphId(graphId);
+            setActiveTab("blocks");
+          }}
           onNotifySection={logMessage}
         />
 
         <BoardPinoutView
           workspace={workspace}
+          catalog={catalog}
+          activeTab={activeTab}
+          activeGraphId={activeGraphId}
           selection={selection}
+          onChangeTab={setActiveTab}
+          onSelectGraph={setActiveGraphId}
           onSelect={setSelection}
+          onSaveGraph={handleSaveGraph}
+          onCreateGraph={handleCreateGraph}
+          onCreateVariable={handleCreateVariable}
+          onLog={logMessage}
         />
 
         <InspectorPanel
           workspace={workspace}
+          catalog={catalog}
           selection={selection}
           onUpdateGpio={handleUpdateGpio}
           onUpdateProject={handleUpdateProject}
+          onUpdateBlock={handleUpdateBlock}
+          onDeleteBlock={handleDeleteBlock}
+          onUpdateVariable={handleUpdateVariable}
+          onDeleteVariable={handleDeleteVariable}
+          onFocusBlock={handleFocusBlock}
         />
       </div>
 
@@ -171,6 +327,7 @@ export const App: React.FC = () => {
         validation={workspace.validation}
         messages={messages}
         onSelect={setSelection}
+        onFocusBlock={handleFocusBlock}
       />
 
       <NewProjectModal

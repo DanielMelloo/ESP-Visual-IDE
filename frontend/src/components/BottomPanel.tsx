@@ -14,6 +14,7 @@ interface BottomPanelProps {
   validation: ValidationReport;
   messages: Array<{ id: number; time: string; text: string }>;
   onSelect: (target: SelectionTarget) => void;
+  onFocusBlock: (graphId: string, nodeId?: string) => void;
 }
 
 type BottomTab = "diagnostics" | "messages" | "build" | "serial";
@@ -22,10 +23,15 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   validation,
   messages,
   onSelect,
+  onFocusBlock,
 }) => {
   const [tab, setTab] = useState<BottomTab>("diagnostics");
 
   const jumpToDiagnostic = (diag: Diagnostic) => {
+    if (diag.graph_id) {
+      onFocusBlock(diag.graph_id, diag.node_id ?? undefined);
+      return;
+    }
     if (diag.gpio !== null && diag.gpio !== undefined) {
       onSelect({ kind: "gpio", gpio: diag.gpio });
     } else if (diag.target_kind === "board") {
@@ -108,9 +114,13 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                     </span>
                     <span className="diag-code mono">{d.code}</span>
                     <span className="diag-target mono">
-                      {d.gpio !== null && d.gpio !== undefined
-                        ? `GPIO${d.gpio}`
-                        : d.target_kind.toUpperCase()}
+                      {d.graph_id
+                        ? d.gpio !== null && d.gpio !== undefined
+                          ? `${d.graph_id}:GPIO${d.gpio}`
+                          : d.graph_id
+                        : d.gpio !== null && d.gpio !== undefined
+                          ? `GPIO${d.gpio}`
+                          : d.target_kind.toUpperCase()}
                     </span>
                     <span className="diag-msg">
                       {d.message}

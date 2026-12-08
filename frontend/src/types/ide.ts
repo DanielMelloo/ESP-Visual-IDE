@@ -150,6 +150,88 @@ export interface GpioConfig {
   notes: string;
 }
 
+export type PortKind = "exec" | "data" | "gpio_ref" | "component_ref";
+export type DataType = "int" | "float" | "bool" | "string" | "any";
+export type BlockCategory =
+  | "entry"
+  | "gpio"
+  | "logic"
+  | "data"
+  | "time"
+  | "communication"
+  | "hardware"
+  | "modules";
+
+export interface PortDefinition {
+  id: string;
+  label: string;
+  direction: "input" | "output";
+  kind: PortKind;
+  data_type?: DataType | null;
+  required: boolean;
+  multiple: boolean;
+}
+
+export interface PropertyDefinition {
+  key: string;
+  label: string;
+  kind: "string" | "number" | "boolean" | "select" | "gpio" | "variable";
+  default?: unknown;
+  required: boolean;
+  options: Array<{ value: string; label: string }>;
+  min_value?: number | null;
+  max_value?: number | null;
+  help_text?: string | null;
+}
+
+export interface BlockDefinition {
+  type: string;
+  title: string;
+  category: BlockCategory;
+  description: string;
+  singleton_in_graph: boolean;
+  allowed_graphs: string[];
+  isr_safe: boolean;
+  required_gpio_capability?: string | null;
+  ports: PortDefinition[];
+  properties: PropertyDefinition[];
+}
+
+export interface BlockNode {
+  id: string;
+  type: string;
+  label?: string | null;
+  properties: Record<string, unknown>;
+  position: { x: number; y: number };
+  comment: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  source_node: string;
+  source_port: string;
+  target_node: string;
+  target_port: string;
+  kind: PortKind;
+}
+
+export interface GraphContainer {
+  id: string;
+  name: string;
+  kind: "setup" | "loop" | "event" | "interrupt" | "timer" | "function";
+  nodes: BlockNode[];
+  edges: GraphEdge[];
+}
+
+export interface ProjectVariable {
+  id: string;
+  name: string;
+  data_type: DataType;
+  initial_value: unknown;
+  is_const: boolean;
+  notes: string;
+}
+
 export interface ProjectFeatures {
   wifi_enabled: boolean;
   bluetooth_enabled: boolean;
@@ -171,14 +253,25 @@ export interface ProjectBoardRef {
   framework: string;
 }
 
+export interface ProjectGraphs {
+  setup: GraphContainer;
+  loop: GraphContainer;
+  events: GraphContainer[];
+  interrupts: GraphContainer[];
+  timers: GraphContainer[];
+  functions: GraphContainer[];
+}
+
 export interface ProjectModel {
   schema_version: string;
   metadata: ProjectMetadata;
   board: ProjectBoardRef;
   features: ProjectFeatures;
   gpios: Record<string, GpioConfig>;
+  variables: ProjectVariable[];
   components: Array<{ id: string; component_id: string; name: string }>;
   modules: string[];
+  graphs: ProjectGraphs;
 }
 
 export interface ProjectTreeNode {
@@ -198,6 +291,9 @@ export interface Diagnostic {
   message: string;
   suggestion?: string | null;
   gpio?: number | null;
+  graph_id?: string | null;
+  node_id?: string | null;
+  edge_id?: string | null;
   target_kind: string;
   target_id?: string | null;
 }
@@ -237,8 +333,12 @@ export interface LoadedPackage {
   warnings: string[];
 }
 
+export type CenterTab = "pinout" | "matrix" | "blocks" | "schematic" | "cpp";
+
 export type SelectionTarget =
   | { kind: "project" }
   | { kind: "board" }
   | { kind: "mcu" }
-  | { kind: "gpio"; gpio: number };
+  | { kind: "gpio"; gpio: number }
+  | { kind: "block"; graphId: string; nodeId: string }
+  | { kind: "variable"; variableId: string };

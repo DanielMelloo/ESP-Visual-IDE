@@ -10,20 +10,39 @@ import {
   XCircle,
 } from "lucide-react";
 import type {
+  BlockDefinition,
+  BlockNode,
+  CenterTab,
+  DataType,
   Diagnostic,
   GpioSpec,
+  GraphEdge,
   PhysicalPin,
   SelectionTarget,
   WorkspaceSnapshot,
 } from "../types/ide";
+import { BlockEditorView } from "./BlockEditorView";
 
 interface BoardPinoutViewProps {
   workspace: WorkspaceSnapshot;
+  catalog: BlockDefinition[];
+  activeTab: CenterTab;
+  activeGraphId: string;
   selection: SelectionTarget;
+  onChangeTab: (tab: CenterTab) => void;
+  onSelectGraph: (graphId: string) => void;
   onSelect: (target: SelectionTarget) => void;
+  onSaveGraph: (graphId: string, nodes: BlockNode[], edges: GraphEdge[]) => Promise<void>;
+  onCreateGraph: (name: string, kind: "event" | "interrupt" | "timer" | "function") => Promise<void>;
+  onCreateVariable: (payload: {
+    name: string;
+    data_type: DataType;
+    initial_value: unknown;
+    is_const?: boolean;
+  }) => Promise<void>;
+  onLog: (msg: string) => void;
 }
 
-type CenterTab = "pinout" | "matrix" | "blocks" | "schematic" | "cpp";
 type MatrixFilter = "all" | "configured" | "adc1" | "adc2" | "dac" | "touch" | "restricted";
 
 function pinKindColor(pin: PhysicalPin, mode?: string): string {
@@ -36,10 +55,18 @@ function pinKindColor(pin: PhysicalPin, mode?: string): string {
 
 export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
   workspace,
+  catalog,
+  activeTab,
+  activeGraphId,
   selection,
+  onChangeTab,
+  onSelectGraph,
   onSelect,
+  onSaveGraph,
+  onCreateGraph,
+  onCreateVariable,
+  onLog,
 }) => {
-  const [tab, setTab] = useState<CenterTab>("pinout");
   const [filter, setFilter] = useState<MatrixFilter>("all");
   const { board, mcu, project, validation } = workspace;
 
@@ -293,38 +320,37 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
     <main className="panel panel-center">
       <div className="workspace-tabs">
         <button
-          className={`tab-btn ${tab === "pinout" ? "active" : ""}`}
-          onClick={() => setTab("pinout")}
+          className={`tab-btn ${activeTab === "pinout" ? "active" : ""}`}
+          onClick={() => onChangeTab("pinout")}
         >
           <CircuitBoard size={14} />
           <span>Pinout da Placa</span>
         </button>
         <button
-          className={`tab-btn ${tab === "matrix" ? "active" : ""}`}
-          onClick={() => setTab("matrix")}
+          className={`tab-btn ${activeTab === "matrix" ? "active" : ""}`}
+          onClick={() => onChangeTab("matrix")}
         >
           <TableProperties size={14} />
           <span>Matriz de GPIOs ({mcu?.gpios.length ?? 0})</span>
         </button>
         <button
-          className={`tab-btn ${tab === "blocks" ? "active" : ""}`}
-          onClick={() => setTab("blocks")}
+          className={`tab-btn ${activeTab === "blocks" ? "active" : ""}`}
+          onClick={() => onChangeTab("blocks")}
         >
           <Blocks size={14} />
           <span>Editor de Blocos</span>
-          <span className="soon-tag">Fase 2</span>
         </button>
         <button
-          className={`tab-btn ${tab === "schematic" ? "active" : ""}`}
-          onClick={() => setTab("schematic")}
+          className={`tab-btn ${activeTab === "schematic" ? "active" : ""}`}
+          onClick={() => onChangeTab("schematic")}
         >
           <Layers size={14} />
           <span>Esquema Elétrico</span>
           <span className="soon-tag">Fase 4</span>
         </button>
         <button
-          className={`tab-btn ${tab === "cpp" ? "active" : ""}`}
-          onClick={() => setTab("cpp")}
+          className={`tab-btn ${activeTab === "cpp" ? "active" : ""}`}
+          onClick={() => onChangeTab("cpp")}
         >
           <Code2 size={14} />
           <span>C++ Gerado</span>
@@ -332,7 +358,7 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
         </button>
       </div>
 
-      {tab === "pinout" && board && (
+      {activeTab === "pinout" && board && (
         <div className="panel-scroll pinout-stage">
           <div className="pinout-legend">
             <span className="legend-item">
@@ -556,7 +582,7 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
         </div>
       )}
 
-      {tab === "matrix" && mcu && (
+      {activeTab === "matrix" && mcu && (
         <div className="panel-scroll matrix-stage">
           <div className="matrix-filters">
             {(
@@ -672,22 +698,35 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
         </div>
       )}
 
-      {(tab === "blocks" || tab === "schematic" || tab === "cpp") && (
+      {activeTab === "blocks" && (
+        <BlockEditorView
+          workspace={workspace}
+          catalog={catalog}
+          activeGraphId={activeGraphId}
+          selection={selection}
+          onSelectGraph={onSelectGraph}
+          onSelect={onSelect}
+          onSaveGraph={onSaveGraph}
+          onCreateGraph={onCreateGraph}
+          onCreateVariable={onCreateVariable}
+          onLog={onLog}
+        />
+      )}
+
+      {(activeTab === "schematic" || activeTab === "cpp") && (
         <div className="roadmap-placeholder">
           <Cpu size={36} className="placeholder-icon" />
           <h3>
-            {tab === "blocks" && "Editor Visual de Blocos (Fase 2)"}
-            {tab === "schematic" && "Esquema Elétrico Integrado (Fase 4)"}
-            {tab === "cpp" && "IR/AST, C++ Gerado e PlatformIO (Fase 3)"}
+            {activeTab === "schematic" && "Esquema Elétrico Integrado (Fase 4)"}
+            {activeTab === "cpp" && "IR/AST, C++ Gerado e PlatformIO (Fase 3)"}
           </h3>
           <p>
-            O modelo estruturado do projeto (<code>.espide.json</code>) já possui os
-            containers de <strong>Setup, Loop, Eventos, Interrupções, Timers, Funções</strong> e{" "}
-            <strong>Esquema Elétrico</strong> prontos no backend. Na Fase 1, foque em selecionar a
-            placa, configurar GPIOs, importar pacotes e validar restrições de hardware.
+            Os grafos estruturados de <strong>Setup</strong> e <strong>Loop</strong> e o catálogo de
+            GPIOs já estão prontos no modelo <code>.espide.json</code>. Na próxima fase, esse modelo
+            será compilado em IR/AST → C++ e enviado para a placa via PlatformIO.
           </p>
-          <button className="btn-accent" onClick={() => setTab("pinout")}>
-            Voltar ao Pinout da Placa
+          <button className="btn-accent" onClick={() => onChangeTab("blocks")}>
+            Ir para o Editor de Blocos
           </button>
         </div>
       )}
