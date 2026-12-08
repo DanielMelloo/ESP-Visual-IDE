@@ -131,3 +131,49 @@ def test_export_esp_folder_writes_platformio_and_espide_json(tmp_path: Path) -> 
     assert (out_dir / "src" / "main.cpp").is_file()
     assert data["espide_json_path"] is not None
     assert Path(data["espide_json_path"]).is_file()
+
+
+def test_import_multifile_platformio_project_with_src_headers_uart_and_functions(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    proj_dir = tmp_path / "RideOS" / "Esp"
+    (proj_dir / "src").mkdir(parents=True)
+
+    (proj_dir / "platformio.ini").write_text(
+        "[platformio]\ndefault_envs = esp32dev\n\n[env:esp32dev]\nplatform = espressif32\nboard = esp32dev\nframework = arduino\nlib_deps =\n    dfrobot/DFRobotDFPlayerMini@^1.0.6\n",
+        encoding="utf-8",
+    )
+    (proj_dir / "src" / "config.h").write_text(
+        "const int PIN_DF_RX = 19;\nconst int PIN_DF_TX = 18;\nconst int PIN_BOTAO_21 = 21;\nconst int PIN_LED = 2;\nconst int VOLUME_INICIAL = 25;\nconst char* const WIFI_AP_SSID = \"MT-03 AP\";\n",
+        encoding="utf-8",
+    )
+    (proj_dir / "src" / "hw.cpp").write_text(
+        "#include \"config.h\"\nvoid inicializarHardware() {\n  int localTemp = 99;\n  pinMode(PIN_BOTAO_21, INPUT_PULLUP);\n  pinMode(PIN_LED, OUTPUT);\n}\nvoid tratarBotao() {\n  digitalWrite(PIN_LED, HIGH);\n}\n",
+        encoding="utf-8",
+    )
+    (proj_dir / "src" / "audio.cpp").write_text(
+        "#include \"config.h\"\nvoid inicializarAudio() {\n  dfSerial.begin(9600, SERIAL_8N1, PIN_DF_RX, PIN_DF_TX);\n}\n",
+        encoding="utf-8",
+    )
+    (proj_dir / "src" / "main.cpp").write_text(
+        "#include <Arduino.h>\n#include <WiFi.h>\n#include \"config.h\"\nvoid setup() {\n  Serial.begin(115200);\n  inicializarHardware();\n  inicializarAudio();\n}\nvoid loop() {\n  tratarBotao();\n}\n",
+        encoding="utf-8",
+    )
+
+    res = client.post("/api/project/import-esp", json={"path": str(proj_dir)})
+    assert res.status_code == 200
+    body = res.json()
+    rep = body["report"]
+    ws = body["workspace"]
+
+    assert rep["project_name"] == "RideOS (Esp)"
+    assert set(rep["detected_pins"]) == {2, 18, 19, 21}
+    assert "VOLUME_INICIAL" in rep["detected_variables"]
+    assert "WIFI_AP_SSID" in rep["detected_variables"]
+    assert "localTemp" not in rep["detected_variables"]
+    assert ws["project"]["gpios"]["18"]["mode"] == "uart_tx"
+    assert ws["project"]["gpios"]["19"]["mode"] == "uart_rx"
+    assert ws["project"]["gpios"]["21"]["pull"] == "pull_up"
+    assert "inicializarHardware" in rep["detected_functions"]
+    assert "tratarBotao" in rep["detected_functions"]
+    assert ws["validation"]["valid"] is True
+    assert any(c["component_id"] == "generic.push-button" for c in ws["project"]["components"])

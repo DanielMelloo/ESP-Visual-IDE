@@ -150,6 +150,8 @@ export const ideApi = {
       body: JSON.stringify(jsonData),
     }),
   exportProjectJson: () => request<unknown>("/api/project/export"),
+  pickFolder: () =>
+    request<{ path: string | null }>("/api/system/pick-folder", { method: "POST" }),
   importEspPath: (path: string, prefer_espide_json = true) =>
     request<ImportEspResponse>("/api/project/import-esp", {
       method: "POST",

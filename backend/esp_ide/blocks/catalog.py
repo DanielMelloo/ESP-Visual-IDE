@@ -405,6 +405,56 @@ BUILTIN_BLOCKS: list[BlockDefinition] = [
             )
         ],
     ),
+    BlockDefinition(
+        type="logic.call_function",
+        title="Chamar Função",
+        category=BlockCategory.LOGIC,
+        description="Executa uma função do projeto ou módulo C++ (ex.: inicializarHardware(), tratarRede()).",
+        ports=[_exec_in(), _exec_out()],
+        properties=[
+            PropertyDefinition(
+                key="function_name",
+                label="Nome da função",
+                kind="string",
+                default="minhaFuncao",
+                required=True,
+            ),
+            PropertyDefinition(
+                key="args",
+                label="Argumentos (opcional)",
+                kind="string",
+                default="",
+            ),
+            PropertyDefinition(
+                key="target_graph_id",
+                label="Grafo vinculado (opcional)",
+                kind="string",
+                default="",
+            ),
+        ],
+    ),
+    BlockDefinition(
+        type="logic.cpp_block",
+        title="Bloco C++ Customizado",
+        category=BlockCategory.LOGIC,
+        description="Preserva um trecho ou condicional C++ nativo importado de projeto existente dentro do fluxo visual.",
+        ports=[_exec_in(), _exec_out()],
+        properties=[
+            PropertyDefinition(
+                key="summary",
+                label="Resumo",
+                kind="string",
+                default="Código C++",
+            ),
+            PropertyDefinition(
+                key="code",
+                label="Código C++",
+                kind="string",
+                default="",
+                required=True,
+            ),
+        ],
+    ),
     # --- DATA & VARIABLES ---
     BlockDefinition(
         type="data.var_get",

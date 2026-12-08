@@ -107,6 +107,7 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
     "section:gpios": true,
     "section:components": true,
     "section:variables": true,
+    "section:functions": true,
   });
 
   const filteredTree = useMemo(() => filterTree(tree, search.trim()), [tree, search]);

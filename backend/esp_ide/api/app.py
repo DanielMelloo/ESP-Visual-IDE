@@ -900,6 +900,25 @@ def create_app(
     def export_project() -> JSONResponse:
         return JSONResponse(content=runtime.project.model_dump(mode="json"))
 
+    @app.post("/api/system/pick-folder")
+    def pick_folder() -> dict[str, Any]:
+        """Open a native OS folder selection dialog so users can browse to existing ESP projects."""
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            selected = filedialog.askdirectory(title="Selecione a pasta do projeto ESP (PlatformIO / Arduino)")
+            root.destroy()
+            return {"path": selected or None}
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status_code=501,
+                detail=f"Seletor nativo indisponível ({exc}). Cole o caminho da pasta manualmente.",
+            ) from exc
+
     @app.post("/api/project/import-esp", response_model=ImportEspResponse)
     def import_esp_from_path(payload: ImportEspPathRequest) -> ImportEspResponse:
         try:

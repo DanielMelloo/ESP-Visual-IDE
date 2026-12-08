@@ -488,6 +488,8 @@ export interface EspImportReport {
   detected_framework: string;
   detected_pins: number[];
   detected_variables: string[];
+  detected_functions?: string[];
+  source_files_scanned?: string[];
   setup_blocks_count: number;
   loop_blocks_count: number;
   unmapped_lines: string[];

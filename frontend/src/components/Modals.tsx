@@ -417,6 +417,26 @@ export const OpenEspProjectModal: React.FC<OpenEspProjectModalProps> = ({
     }
   };
 
+  const handleBrowseImport = async () => {
+    setErrMsg(null);
+    try {
+      const res = await ideApi.pickFolder();
+      if (res.path) setImportPath(res.path);
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleBrowseExport = async () => {
+    setErrMsg(null);
+    try {
+      const res = await ideApi.pickFolder();
+      if (res.path) setExportPath(res.path);
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
@@ -438,8 +458,18 @@ export const OpenEspProjectModal: React.FC<OpenEspProjectModalProps> = ({
                 type="text"
                 value={importPath}
                 onChange={(e) => setImportPath(e.target.value)}
-                placeholder="Ex.: d:\Progs\ESP Visual Code\examples\esp32-monitor-estufa"
+                placeholder="Ex.: D:\Progs\RideOS\Esp"
               />
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => void handleBrowseImport()}
+                title="Selecionar pasta no computador"
+              >
+                <FolderOpen size={14} />
+                <span>Procurar...</span>
+              </button>
               <button type="submit" className="btn-accent" disabled={busy}>
                 Abrir Pasta
               </button>
@@ -450,7 +480,7 @@ export const OpenEspProjectModal: React.FC<OpenEspProjectModalProps> = ({
                 onClick={() => fileRef.current?.click()}
               >
                 <Upload size={14} />
-                <span>Arquivo (.ino / .zip / .json)</span>
+                <span>Arquivo</span>
               </button>
               <input
                 ref={fileRef}
@@ -486,6 +516,15 @@ export const OpenEspProjectModal: React.FC<OpenEspProjectModalProps> = ({
                 onChange={(e) => setExportPath(e.target.value)}
                 placeholder="Ex.: d:\MeusProjetosESP\meu-firmware-esp32"
               />
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => void handleBrowseExport()}
+              >
+                <FolderOpen size={14} />
+                <span>Procurar...</span>
+              </button>
               <button type="submit" className="btn-accent" disabled={busy}>
                 Gerar Projeto ESP
               </button>
@@ -513,6 +552,16 @@ export const OpenEspProjectModal: React.FC<OpenEspProjectModalProps> = ({
                 <span className="chip">Variáveis: {report.detected_variables.length}</span>
                 <span className="chip">Setup: {report.setup_blocks_count} bloco(s)</span>
                 <span className="chip">Loop: {report.loop_blocks_count} bloco(s)</span>
+                {report.detected_functions && report.detected_functions.length > 0 && (
+                  <span className="chip accent">
+                    Funções: {report.detected_functions.length}
+                  </span>
+                )}
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="btn-accent" onClick={onClose}>
+                  Visualizar Projeto na IDE
+                </button>
               </div>
               {report.warnings.map((w, idx) => (
                 <p key={idx} className="pkg-warn">

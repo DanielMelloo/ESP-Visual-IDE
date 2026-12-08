@@ -913,6 +913,19 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   />
                 </label>
 
+                {node.type === "logic.call_function" &&
+                  typeof node.properties.target_graph_id === "string" &&
+                  node.properties.target_graph_id && (
+                    <button
+                      className="btn-accent"
+                      onClick={() =>
+                        onFocusBlock(String(node.properties.target_graph_id))
+                      }
+                    >
+                      Abrir grafo de {String(node.properties.function_name ?? "função")}() →
+                    </button>
+                  )}
+
                 {!def?.singleton_in_graph && (
                   <button
                     className="btn-danger"

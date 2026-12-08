@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import configparser
 import re
-import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -24,9 +23,12 @@ from esp_ide.project.models import (
     GpioConfig,
     GpioMode,
     GraphContainer,
-    InitialState,
+    ProjectComponentInstance,
     ProjectModel,
     PullMode,
+    SchematicNode,
+    SchematicNodeKind,
+    SchematicWire,
 )
 from esp_ide.project.store import create_project_for_board, load_project_file
 
@@ -44,6 +46,8 @@ class EspImportReport(BaseModel):
     detected_framework: str = "arduino"
     detected_pins: list[int] = Field(default_factory=list)
     detected_variables: list[str] = Field(default_factory=list)
+    detected_functions: list[str] = Field(default_factory=list)
+    source_files_scanned: list[str] = Field(default_factory=list)
     setup_blocks_count: int = 0
     loop_blocks_count: int = 0
     unmapped_lines: list[str] = Field(default_factory=list)
@@ -74,6 +78,43 @@ NODEMCU_PIN_MAP: dict[str, int] = {
     "A0": 17,
 }
 
+PIN_NAME_HINTS = (
+    "PIN",
+    "GPIO",
+    "LED",
+    "BTN",
+    "BOTAO",
+    "BUTTON",
+    "RELAY",
+    "RELE",
+    "DHT",
+    "SENSOR",
+    "PWM",
+    "ADC",
+    "DAC",
+    "SDA",
+    "SCL",
+    "MOSI",
+    "MISO",
+    "SCK",
+    "CS",
+    "RX",
+    "TX",
+    "TRIG",
+    "ECHO",
+    "BUZZER",
+    "SERVO",
+    "MOTOR",
+)
+
+
+def _is_pin_like_name(name: str) -> bool:
+    up = name.upper()
+    return any(
+        up == h or up.startswith(f"{h}_") or up.endswith(f"_{h}") or f"_{h}_" in up
+        for h in PIN_NAME_HINTS
+    )
+
 
 def _strip_comments(code: str) -> str:
     """Remove C/C++ /* ... */ and // ... comments while preserving string literals."""
@@ -83,20 +124,22 @@ def _strip_comments(code: str) -> str:
     return pattern.sub(lambda m: m.group(1) if m.group(1) is not None else "", code)
 
 
-def _extract_function_body(code: str, fn_name: str) -> str | None:
-    """Extract the balanced { ... } body of 'void <fn_name>()'."""
-    match = re.search(rf"\bvoid\s+{re.escape(fn_name)}\s*\([^)]*\)\s*\{{", code)
-    if not match:
-        return None
-    start = match.end()
-    depth = 1
-    i = start
+def _strip_brace_blocks(code: str) -> str:
+    """Keep only top-level (brace-depth 0) declarations, stripping all function/struct bodies."""
+    out: list[str] = []
+    depth = 0
     in_str = False
     str_ch = ""
-    while i < len(code) and depth > 0:
+    i = 0
+    n = len(code)
+    while i < n:
         ch = code[i]
         if in_str:
-            if ch == "\\" and i + 1 < len(code):
+            if depth == 0:
+                out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                if depth == 0:
+                    out.append(code[i + 1])
                 i += 2
                 continue
             if ch == str_ch:
@@ -105,19 +148,61 @@ def _extract_function_body(code: str, fn_name: str) -> str | None:
             if ch in ('"', "'"):
                 in_str = True
                 str_ch = ch
+                if depth == 0:
+                    out.append(ch)
             elif ch == "{":
                 depth += 1
             elif ch == "}":
-                depth -= 1
+                depth = max(0, depth - 1)
                 if depth == 0:
-                    return code[start:i]
+                    out.append("\n")
+            elif depth == 0:
+                out.append(ch)
         i += 1
-    return None
+    return "".join(out)
+
+
+def _extract_all_functions(code: str) -> dict[str, str]:
+    """Extract top-level C++ function bodies keyed by function name."""
+    funcs: dict[str, str] = {}
+    fn_re = re.compile(
+        r"(?:^|\n)\s*(?:static\s+)?(?:IRAM_ATTR\s+)?(?:void|bool|int|int32_t|float|double|String|unsigned\s+long|uint8_t|uint16_t|uint32_t)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}]*\)\s*\{"
+    )
+    for match in fn_re.finditer(code):
+        fn_name = match.group(1)
+        if fn_name in {"if", "for", "while", "switch", "catch"}:
+            continue
+        start = match.end()
+        depth = 1
+        i = start
+        in_str = False
+        str_ch = ""
+        while i < len(code) and depth > 0:
+            ch = code[i]
+            if in_str:
+                if ch == "\\" and i + 1 < len(code):
+                    i += 2
+                    continue
+                if ch == str_ch:
+                    in_str = False
+            else:
+                if ch in ('"', "'"):
+                    in_str = True
+                    str_ch = ch
+                elif ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        funcs[fn_name] = code[start:i]
+                        break
+            i += 1
+    return funcs
 
 
 def _split_top_level_statements(body: str) -> list[str]:
-    """Split a C++ function body into top-level ';' statements (skipping nested blocks cleanly)."""
-    stmts: list[str] = []
+    """Split a C++ function body into top-level statements, merging 'if {...} else {...}' cleanly."""
+    raw_stmts: list[str] = []
     buf: list[str] = []
     depth = 0
     in_str = False
@@ -147,20 +232,28 @@ def _split_top_level_statements(body: str) -> list[str]:
                 if depth == 0:
                     text = "".join(buf).strip()
                     if text:
-                        stmts.append(text)
+                        raw_stmts.append(text)
                     buf = []
             elif ch == ";" and depth == 0:
                 text = "".join(buf).strip()
                 if text:
-                    stmts.append(text)
+                    raw_stmts.append(text)
                 buf = []
             else:
                 buf.append(ch)
         i += 1
     tail = "".join(buf).strip()
     if tail:
-        stmts.append(tail)
-    return stmts
+        raw_stmts.append(tail)
+
+    # Merge trailing 'else { ... }' onto the preceding 'if (...) { ... }'
+    merged: list[str] = []
+    for st in raw_stmts:
+        if merged and re.match(r"^else\b", st):
+            merged[-1] = f"{merged[-1]} {st}"
+        else:
+            merged.append(st)
+    return merged
 
 
 def _resolve_board(
@@ -175,7 +268,6 @@ def _resolve_board(
 
     if pio_board:
         target = pio_board.strip().lower()
-        # 1. Exact match against registered board frameworks
         for board in boards:
             for fw in board.frameworks:
                 if fw.platformio_board.lower() == target:
@@ -183,7 +275,6 @@ def _resolve_board(
                     if mcu is not None:
                         pkg = registry.package_for_board(board.id) or "unknown"
                         return board, mcu, pkg
-        # 2. Known alias map
         alias_id = BOARD_ALIASES.get(target)
         if alias_id:
             pair = registry.get_board_with_mcu(alias_id)
@@ -195,7 +286,6 @@ def _resolve_board(
             "usando placa compatível mais próxima."
         )
 
-    # 3. Fallback by platform family
     if pio_platform and "8266" in pio_platform.lower():
         pair = registry.get_board_with_mcu("nodemcu.esp8266-v2-30pin")
         if pair:
@@ -221,20 +311,27 @@ def _parse_platformio_ini(ini_path: Path) -> dict[str, object]:
         "framework": "arduino",
         "lib_deps": [],
     }
-    for section in parser.sections():
-        if section.startswith("env:"):
-            sec = parser[section]
-            result["board"] = sec.get("board", fallback=None)
-            result["platform"] = sec.get("platform", fallback=None)
-            result["framework"] = sec.get("framework", fallback="arduino")
-            raw_deps = sec.get("lib_deps", fallback="")
-            deps = [
-                line.strip()
-                for line in raw_deps.splitlines()
-                if line.strip() and not line.strip().startswith(";")
-            ]
-            result["lib_deps"] = deps
-            break
+    default_env: str | None = None
+    if parser.has_section("platformio"):
+        raw_def = parser["platformio"].get("default_envs", fallback="").strip()
+        if raw_def:
+            default_env = f"env:{raw_def.split(',')[0].strip()}"
+
+    env_sections = [s for s in parser.sections() if s.startswith("env:")]
+    chosen = default_env if (default_env and parser.has_section(default_env)) else (env_sections[0] if env_sections else None)
+
+    if chosen:
+        sec = parser[chosen]
+        result["board"] = sec.get("board", fallback=None)
+        result["platform"] = sec.get("platform", fallback=None)
+        result["framework"] = sec.get("framework", fallback="arduino")
+        raw_deps = sec.get("lib_deps", fallback="")
+        deps = [
+            line.strip()
+            for line in raw_deps.splitlines()
+            if line.strip() and not line.strip().startswith(";")
+        ]
+        result["lib_deps"] = deps
     return result
 
 
@@ -258,9 +355,22 @@ def _parse_pin_expr(
 
 def _parse_string_literal(raw: str) -> str | None:
     s = raw.strip()
+    m_f = re.match(r'^F\s*\(\s*("(?:\\.|[^"\\])*")\s*\)$', s)
+    if m_f:
+        s = m_f.group(1)
     if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
         return s[1:-1].replace('\\"', '"')
     return None
+
+
+def _should_skip_header(path: Path) -> bool:
+    """Skip huge generated web/font PROGMEM asset headers when analyzing C++ structure."""
+    try:
+        if path.stat().st_size > 40_000:
+            return True
+    except OSError:
+        return True
+    return False
 
 
 def import_existing_esp_project(
@@ -285,7 +395,6 @@ def import_existing_esp_project(
                     except ValueError as exc:
                         raise EspProjectImportError(f"Entrada zip insegura: '{member.filename}'.") from exc
                 zf.extractall(tmp_dir)
-            # Descend into single wrapper directory if present
             entries = [p for p in tmp_dir.iterdir() if not p.name.startswith("__MACOSX")]
             root = entries[0] if len(entries) == 1 and entries[0].is_dir() else tmp_dir
             proj, rep = import_existing_esp_project(
@@ -306,6 +415,7 @@ def import_existing_esp_project(
             detected_framework=proj.board.framework,
             detected_pins=[int(k) for k, v in proj.gpios.items() if v.mode != GpioMode.UNASSIGNED],
             detected_variables=[v.name for v in proj.variables],
+            detected_functions=[f.name for f in proj.graphs.functions],
             setup_blocks_count=len(proj.graphs.setup.nodes),
             loop_blocks_count=len(proj.graphs.loop.nodes),
         )
@@ -320,7 +430,6 @@ def import_existing_esp_project(
     }
 
     if src.is_dir():
-        # Optional native .espide.json inside folder
         if prefer_espide_json:
             native = sorted(src.glob("*.espide.json"))
             if native:
@@ -336,29 +445,34 @@ def import_existing_esp_project(
                         int(k) for k, v in proj.gpios.items() if v.mode != GpioMode.UNASSIGNED
                     ],
                     detected_variables=[v.name for v in proj.variables],
+                    detected_functions=[f.name for f in proj.graphs.functions],
                     setup_blocks_count=len(proj.graphs.setup.nodes),
                     loop_blocks_count=len(proj.graphs.loop.nodes),
                 )
 
-        project_name = src.name
+        if src.name.lower() in {"esp", "esp32", "firmware", "mcu"} and src.parent.name:
+            project_name = f"{src.parent.name} ({src.name})"
+        else:
+            project_name = src.name
+
         ini_path = src / "platformio.ini"
         if ini_path.is_file():
             source_format = "platformio"
             pio_meta = _parse_platformio_ini(ini_path)
 
-        # Collect header & source files
         header_files: list[Path] = []
         source_files: list[Path] = []
         if (src / "include").is_dir():
-            header_files.extend(sorted((src / "include").glob("*.h")))
-        header_files.extend(sorted(src.glob("*.h")))
+            header_files.extend(p for p in sorted((src / "include").glob("*.h")) if not _should_skip_header(p))
         if (src / "src").is_dir():
+            header_files.extend(p for p in sorted((src / "src").glob("*.h")) if not _should_skip_header(p))
             main_cpp = src / "src" / "main.cpp"
             if main_cpp.is_file():
                 source_files.append(main_cpp)
             for p in sorted((src / "src").glob("*.cpp")) + sorted((src / "src").glob("*.ino")):
                 if p not in source_files:
                     source_files.append(p)
+        header_files.extend(p for p in sorted(src.glob("*.h")) if p not in header_files and not _should_skip_header(p))
         ino_root = sorted(src.glob("*.ino"))
         if ino_root and source_format != "platformio":
             source_format = "arduino"
@@ -370,7 +484,6 @@ def import_existing_esp_project(
                 f"Nenhum arquivo .cpp ou .ino encontrado em '{src}'."
             )
     else:
-        # Single .ino / .cpp / platformio.ini file
         if src.name.lower() == "platformio.ini":
             return import_existing_esp_project(
                 src.parent, hardware_registry, prefer_espide_json=prefer_espide_json
@@ -381,7 +494,7 @@ def import_existing_esp_project(
             )
         source_format = "arduino" if src.suffix.lower() == ".ino" else "cpp"
         project_name = src.stem
-        header_files = sorted(src.parent.glob("*.h"))
+        header_files = [p for p in sorted(src.parent.glob("*.h")) if not _should_skip_header(p)]
         source_files = [src]
 
     board, mcu, pkg_id = _resolve_board(
@@ -398,43 +511,43 @@ def import_existing_esp_project(
         mcu=mcu,
         package_id=pkg_id,
         framework=framework,
-        description=f"Projeto ESP importado de '{src.name}' ({source_format}).",
+        description=f"Projeto ESP importado de '{src}' ({source_format}, {len(source_files)} arquivo(s) fonte).",
     )
     project.modules = list(pio_meta.get("lib_deps", []))  # type: ignore[arg-type]
 
-    # Combine headers + primary source for static analysis
+    # Read and strip comments from headers and source files
     headers_text = "\n".join(
         _strip_comments(p.read_text(encoding="utf-8", errors="replace")) for p in header_files
     )
-    primary_code = _strip_comments(
-        "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in source_files)
-    )
-    full_code = f"{headers_text}\n{primary_code}"
+    source_texts: list[tuple[Path, str]] = [
+        (p, _strip_comments(p.read_text(encoding="utf-8", errors="replace"))) for p in source_files
+    ]
+    all_sources_text = "\n".join(txt for _, txt in source_texts)
+    full_code = f"{headers_text}\n{all_sources_text}"
 
-    # Detect Wi-Fi / Bluetooth features
-    if re.search(r"#include\s*<(?:WiFi|ESP8266WiFi)\.h>|\bWiFi\.begin\s*\(", full_code):
+    # Detect Wi-Fi / Bluetooth features across all modules
+    if re.search(r"#include\s*<(?:WiFi|ESP8266WiFi)\.h>|\bWiFi\.(?:begin|softAP)\s*\(", full_code):
         project.features.wifi_enabled = True
     if re.search(r"#include\s*<(?:BluetoothSerial|BLEDevice)\.h>", full_code):
         project.features.bluetooth_enabled = True
 
-    # 1. Extract pin constants (#define PIN_X 4 or constexpr/const uint8_t/int PIN_X = 4;)
+    # 1. Extract pin constants (ONLY pin-like names, from headers & top-level sources)
+    top_level_code = f"{_strip_brace_blocks(headers_text)}\n{_strip_brace_blocks(all_sources_text)}"
     pin_symbols: dict[str, int] = {}
-    for m in re.finditer(r"#define\s+([A-Za-z_][A-Za-z0-9_]*)\s+(\d+)\b", full_code):
+
+    for m in re.finditer(r"#define\s+([A-Za-z_][A-Za-z0-9_]*)\s+(\d+)\b", top_level_code):
         sym, num = m.group(1), int(m.group(2))
-        if mcu.get_gpio(num) is not None and (
-            "PIN" in sym.upper() or "LED" in sym.upper() or "GPIO" in sym.upper() or "BTN" in sym.upper() or "RELAY" in sym.upper() or "DHT" in sym.upper() or "SENSOR" in sym.upper()
-        ):
+        if mcu.get_gpio(num) is not None and _is_pin_like_name(sym):
             pin_symbols[sym] = num
 
     for m in re.finditer(
         r"\b(?:constexpr|const)\s+(?:uint8_t|int|int8_t|byte)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+)\s*;",
-        full_code,
+        top_level_code,
     ):
         sym, num = m.group(1), int(m.group(2))
-        if mcu.get_gpio(num) is not None:
+        if mcu.get_gpio(num) is not None and _is_pin_like_name(sym):
             pin_symbols[sym] = num
 
-    # Apply discovered pin aliases to project GPIOs
     for sym, gnum in pin_symbols.items():
         clean_alias = re.sub(r"^PIN_", "", sym, flags=re.IGNORECASE)
         cfg = project.get_gpio_config(gnum) or GpioConfig(gpio=gnum)
@@ -442,7 +555,7 @@ def import_existing_esp_project(
             cfg.alias = clean_alias
             project.set_gpio_config(cfg)
 
-    # 2. Extract DHT instances: DHT dht_4(PIN_DHT, DHT22);
+    # 2. Extract DHT instances across all files
     dht_objects: dict[str, tuple[int, str]] = {}
     for m in re.finditer(
         r"\bDHT\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*([^,]+?)\s*,\s*(DHT11|DHT22)\s*\)\s*;",
@@ -457,29 +570,87 @@ def import_existing_esp_project(
                 cfg.mode = GpioMode.DIGITAL_IN
                 project.set_gpio_config(cfg)
 
-    # 3. Extract global typed variables (excluding setup/loop bodies and pin constants)
-    setup_body = _extract_function_body(primary_code, "setup") or ""
-    loop_body = _extract_function_body(primary_code, "loop") or ""
-    global_region = primary_code
-    if setup_body:
-        global_region = global_region.replace(setup_body, "")
-    if loop_body:
-        global_region = global_region.replace(loop_body, "")
+    # 3. Scan ALL .cpp/.ino files for hardware pin configurations (pinMode, UART, I2C, ADC, PWM, DAC)
+    detected_pins: set[int] = set(pin_symbols.values())
 
+    def _ensure_gpio_mode(
+        gnum: int, mode: GpioMode, pull: PullMode = PullMode.NONE, note: str = ""
+    ) -> None:
+        detected_pins.add(gnum)
+        cfg = project.get_gpio_config(gnum) or GpioConfig(gpio=gnum)
+        if cfg.mode == GpioMode.UNASSIGNED or mode != GpioMode.UNASSIGNED:
+            cfg.mode = mode
+        if pull != PullMode.NONE:
+            cfg.pull = pull
+        if note and note not in cfg.notes:
+            cfg.notes = f"{cfg.notes} | {note}".strip(" |")
+        project.set_gpio_config(cfg)
+
+    mode_map = {
+        "OUTPUT": ("digital_out", GpioMode.DIGITAL_OUT, PullMode.NONE),
+        "INPUT": ("digital_in", GpioMode.DIGITAL_IN, PullMode.NONE),
+        "INPUT_PULLUP": ("digital_in_pullup", GpioMode.DIGITAL_IN, PullMode.PULL_UP),
+        "INPUT_PULLDOWN": ("digital_in_pulldown", GpioMode.DIGITAL_IN, PullMode.PULL_DOWN),
+    }
+
+    for m in re.finditer(r"\bpinMode\s*\(\s*([^,]+?)\s*,\s*([A-Z_]+)\s*\)", all_sources_text):
+        g = _parse_pin_expr(m.group(1), pin_symbols, mcu.family)
+        if g is not None and m.group(2) in mode_map:
+            _, gmode, pull = mode_map[m.group(2)]
+            _ensure_gpio_mode(g, gmode, pull)
+
+    # HardwareSerial / Serial1 / Serial2 .begin(baud, config, rxPin, txPin)
+    for m in re.finditer(
+        r"\b([A-Za-z_][A-Za-z0-9_]*)\.begin\s*\(\s*(\d+)\s*,\s*SERIAL_[A-Z0-9_]+\s*,\s*([^,]+?)\s*,\s*([^,)]+?)\s*\)",
+        all_sources_text,
+    ):
+        ser_name, baud, rx_raw, tx_raw = m.group(1), m.group(2), m.group(3), m.group(4)
+        rx_g = _parse_pin_expr(rx_raw, pin_symbols, mcu.family)
+        tx_g = _parse_pin_expr(tx_raw, pin_symbols, mcu.family)
+        if rx_g is not None:
+            _ensure_gpio_mode(rx_g, GpioMode.UART_RX, note=f"{ser_name} RX @ {baud} bps")
+        if tx_g is not None:
+            _ensure_gpio_mode(tx_g, GpioMode.UART_TX, note=f"{ser_name} TX @ {baud} bps")
+
+    # Wire.begin(sda, scl)
+    for m in re.finditer(r"\bWire\d?\.begin\s*\(\s*([^,]+?)\s*,\s*([^,)]+?)\s*\)", all_sources_text):
+        sda_g = _parse_pin_expr(m.group(1), pin_symbols, mcu.family)
+        scl_g = _parse_pin_expr(m.group(2), pin_symbols, mcu.family)
+        if sda_g is not None:
+            _ensure_gpio_mode(sda_g, GpioMode.I2C_SDA, note="I2C SDA")
+        if scl_g is not None:
+            _ensure_gpio_mode(scl_g, GpioMode.I2C_SCL, note="I2C SCL")
+
+    for m in re.finditer(r"\banalogRead\s*\(\s*([^)]+)\s*\)", all_sources_text):
+        g = _parse_pin_expr(m.group(1), pin_symbols, mcu.family)
+        if g is not None:
+            _ensure_gpio_mode(g, GpioMode.ADC)
+
+    for m in re.finditer(r"\banalogWrite\s*\(\s*([^,]+?)\s*,", all_sources_text):
+        g = _parse_pin_expr(m.group(1), pin_symbols, mcu.family)
+        if g is not None:
+            _ensure_gpio_mode(g, GpioMode.PWM)
+
+    for m in re.finditer(r"\bdacWrite\s*\(\s*([^,]+?)\s*,", all_sources_text):
+        g = _parse_pin_expr(m.group(1), pin_symbols, mcu.family)
+        if g is not None:
+            _ensure_gpio_mode(g, GpioMode.DAC)
+
+    # 4. Extract TRUE global variables & constants (brace-depth 0 only, deduplicated!)
     var_by_name: dict[str, ProjectVariable] = {}
     var_re = re.compile(
-        r"^\s*(?:(const|constexpr)\s+)?(int32_t|int|long|float|double|bool|String)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);",
+        r"^\s*(?:static\s+)?(?:(const|constexpr)\s+)?(unsigned\s+long|int32_t|int|long|float|double|bool|String|const\s+char\s*\*\s*const|const\s+char\s*\*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);",
         re.MULTILINE,
     )
-    for m in var_re.finditer(global_region):
-        qual, ctype, vname, raw_val = m.group(1), m.group(2), m.group(3), m.group(4).strip()
-        if vname in pin_symbols:
+    for m in var_re.finditer(top_level_code):
+        qual, ctype, vname, raw_val = m.group(1), m.group(2).strip(), m.group(3), m.group(4).strip()
+        if vname in pin_symbols or vname in var_by_name:
             continue
-        is_const = qual is not None
-        if ctype in {"int32_t", "int", "long"}:
+        is_const = qual is not None or ctype.startswith("const ")
+        if ctype in {"int32_t", "int", "long", "unsigned long"}:
             dtype = DataType.INT
             try:
-                val: object = int(raw_val)
+                val: object = int(raw_val.rstrip("uUlL"))
             except ValueError:
                 val = 0
         elif ctype in {"float", "double"}:
@@ -490,7 +661,7 @@ def import_existing_esp_project(
                 val = 0.0
         elif ctype == "bool":
             dtype = DataType.BOOL
-            val = raw_val.lower() == "true"
+            val = raw_val.lower() in {"true", "high", "1"}
         else:
             dtype = DataType.STRING
             val = _parse_string_literal(raw_val) or raw_val
@@ -505,28 +676,42 @@ def import_existing_esp_project(
         var_by_name[vname] = pvar
         project.variables.append(pvar)
 
-    # 4. Reconstruct Setup & Loop graphs
+    # 5. Extract all top-level functions across all source files
+    all_functions: dict[str, str] = {}
+    for _, txt in source_texts:
+        all_functions.update(_extract_all_functions(txt))
+
+    setup_body = all_functions.get("setup", "")
+    loop_body = all_functions.get("loop", "")
+    helper_fn_names = {
+        fn for fn in all_functions.keys() if fn not in {"setup", "loop"}
+    }
+    fn_graph_id_map: dict[str, str] = {
+        fn: f"fn_{fn.lower()}" for fn in helper_fn_names
+    }
+    referenced_helpers: list[str] = []
+
     unmapped_lines: list[str] = []
-    detected_pins: set[int] = set(pin_symbols.values())
 
-    def _ensure_gpio_mode(gnum: int, mode: GpioMode, pull: PullMode = PullMode.NONE) -> None:
-        detected_pins.add(gnum)
-        cfg = project.get_gpio_config(gnum) or GpioConfig(gpio=gnum)
-        if cfg.mode == GpioMode.UNASSIGNED or mode != GpioMode.UNASSIGNED:
-            cfg.mode = mode
-        if pull != PullMode.NONE:
-            cfg.pull = pull
-        project.set_gpio_config(cfg)
-
-    def _reconstruct_graph(graph_id: str, name: str, kind: str, body: str) -> GraphContainer:
-        entry_id = f"{graph_id}_entry"
-        nodes: list[BlockNode] = [
-            BlockNode(id=entry_id, type=f"entry.{kind}", position=NodePosition(x=40, y=120))
-        ]
+    def _reconstruct_graph(
+        graph_id: str,
+        name: str,
+        kind: str,
+        body: str,
+        include_entry: bool = True,
+    ) -> GraphContainer:
+        nodes: list[BlockNode] = []
         edges: list[GraphEdge] = []
         gpio_ref_nodes: dict[int, str] = {}
-        prev_exec_id = entry_id
+        prev_exec_id: str | None = None
         step_idx = 0
+
+        if include_entry:
+            entry_id = f"{graph_id}_entry"
+            nodes.append(
+                BlockNode(id=entry_id, type=f"entry.{kind}", position=NodePosition(x=40, y=120))
+            )
+            prev_exec_id = entry_id
 
         def get_or_create_gpio_ref(gnum: int) -> str:
             if gnum not in gpio_ref_nodes:
@@ -547,28 +732,33 @@ def import_existing_esp_project(
             blk_type: str,
             props: dict[str, object],
             gpio_for_ref: int | None = None,
+            label: str | None = None,
         ) -> str:
             nonlocal prev_exec_id, step_idx
             step_idx += 1
             nid = f"{graph_id}_b{step_idx}"
+            col = (step_idx - 1) % 5
+            row = (step_idx - 1) // 5
             nodes.append(
                 BlockNode(
                     id=nid,
                     type=blk_type,
+                    label=label,
                     properties=props,
-                    position=NodePosition(x=40 + step_idx * 270, y=110),
+                    position=NodePosition(x=280 + col * 270, y=100 + row * 190),
                 )
             )
-            edges.append(
-                GraphEdge(
-                    id=f"e_{graph_id}_{step_idx}",
-                    source_node=prev_exec_id,
-                    source_port="exec_out",
-                    target_node=nid,
-                    target_port="exec_in",
-                    kind=PortKind.EXEC,
+            if prev_exec_id is not None:
+                edges.append(
+                    GraphEdge(
+                        id=f"e_{graph_id}_{step_idx}",
+                        source_node=prev_exec_id,
+                        source_port="exec_out",
+                        target_node=nid,
+                        target_port="exec_in",
+                        kind=PortKind.EXEC,
+                    )
                 )
-            )
             if gpio_for_ref is not None:
                 ref_id = get_or_create_gpio_ref(gpio_for_ref)
                 edges.append(
@@ -586,7 +776,6 @@ def import_existing_esp_project(
 
         def attach_expr_node(expr_raw: str, target_node: str, target_port: str) -> bool:
             expr = expr_raw.strip()
-            # Variable reference
             if expr in var_by_name:
                 vid = f"{graph_id}_expr_{len(nodes) + 1}"
                 nodes.append(
@@ -594,7 +783,7 @@ def import_existing_esp_project(
                         id=vid,
                         type="data.var_get",
                         properties={"variable_id": var_by_name[expr].id},
-                        position=NodePosition(x=40 + step_idx * 270, y=240),
+                        position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                     )
                 )
                 edges.append(
@@ -608,7 +797,6 @@ def import_existing_esp_project(
                     )
                 )
                 return True
-            # analogRead(pin)
             m_ar = re.match(r"^analogRead\s*\(\s*([^)]+)\s*\)$", expr)
             if m_ar:
                 g = _parse_pin_expr(m_ar.group(1), pin_symbols, mcu.family)
@@ -620,7 +808,7 @@ def import_existing_esp_project(
                             id=nid,
                             type="gpio.analog_read",
                             properties={"gpio": g},
-                            position=NodePosition(x=40 + step_idx * 270, y=240),
+                            position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                         )
                     )
                     edges.append(
@@ -634,7 +822,6 @@ def import_existing_esp_project(
                         )
                     )
                     return True
-            # digitalRead(pin)
             m_dr = re.match(r"^digitalRead\s*\(\s*([^)]+)\s*\)$", expr)
             if m_dr:
                 g = _parse_pin_expr(m_dr.group(1), pin_symbols, mcu.family)
@@ -646,7 +833,7 @@ def import_existing_esp_project(
                             id=nid,
                             type="gpio.digital_read",
                             properties={"gpio": g},
-                            position=NodePosition(x=40 + step_idx * 270, y=240),
+                            position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                         )
                     )
                     edges.append(
@@ -660,8 +847,9 @@ def import_existing_esp_project(
                         )
                     )
                     return True
-            # dht.readTemperature() / readHumidity()
-            m_dht = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\.(readTemperature|readHumidity)\s*\(\s*\)$", expr)
+            m_dht = re.match(
+                r"^([A-Za-z_][A-Za-z0-9_]*)\.(readTemperature|readHumidity)\s*\(\s*\)$", expr
+            )
             if m_dht and m_dht.group(1) in dht_objects:
                 g, stype = dht_objects[m_dht.group(1)]
                 is_temp = m_dht.group(2) == "readTemperature"
@@ -671,7 +859,7 @@ def import_existing_esp_project(
                         id=nid,
                         type="module.dht.read_temp" if is_temp else "module.dht.read_humidity",
                         properties={"gpio": g, "sensor_type": stype},
-                        position=NodePosition(x=40 + step_idx * 270, y=240),
+                        position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                     )
                 )
                 edges.append(
@@ -685,14 +873,13 @@ def import_existing_esp_project(
                     )
                 )
                 return True
-            # millis()
             if re.match(r"^millis\s*\(\s*\)$", expr):
                 nid = f"{graph_id}_expr_{len(nodes) + 1}"
                 nodes.append(
                     BlockNode(
                         id=nid,
                         type="time.millis",
-                        position=NodePosition(x=40 + step_idx * 270, y=240),
+                        position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                     )
                 )
                 edges.append(
@@ -725,12 +912,6 @@ def import_existing_esp_project(
                 g = _parse_pin_expr(m.group(1), pin_symbols, mcu.family)
                 mode_raw = m.group(2)
                 if g is not None:
-                    mode_map = {
-                        "OUTPUT": ("digital_out", GpioMode.DIGITAL_OUT, PullMode.NONE),
-                        "INPUT": ("digital_in", GpioMode.DIGITAL_IN, PullMode.NONE),
-                        "INPUT_PULLUP": ("digital_in_pullup", GpioMode.DIGITAL_IN, PullMode.PULL_UP),
-                        "INPUT_PULLDOWN": ("digital_in_pulldown", GpioMode.DIGITAL_IN, PullMode.PULL_DOWN),
-                    }
                     blk_mode, gmode, pull = mode_map.get(
                         mode_raw, ("digital_in", GpioMode.DIGITAL_IN, PullMode.NONE)
                     )
@@ -809,7 +990,6 @@ def import_existing_esp_project(
                 add_exec_block("module.wifi.connect", {"ssid": ssid, "password": pwd})
                 continue
 
-            # Skip WiFi.mode(...) companion line when already handled by module.wifi.connect
             if re.match(r"^WiFi\.mode\s*\(", stmt):
                 continue
 
@@ -820,13 +1000,12 @@ def import_existing_esp_project(
                 add_exec_block("module.dht.begin", {"gpio": g, "sensor_type": stype}, gpio_for_ref=g)
                 continue
 
-            # Variable assignment: foo = expr;
+            # Variable assignment: foo = expr
             m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", stmt)
             if m and m.group(1) in var_by_name:
                 vname, rhs = m.group(1), m.group(2).strip()
                 nid = add_exec_block("data.var_set", {"variable_id": var_by_name[vname].id})
                 if not attach_expr_node(rhs, nid, "value"):
-                    # Fallback literal node so required 'value' input is connected
                     lit_id = f"{graph_id}_lit_{len(nodes) + 1}"
                     pvar = var_by_name[vname]
                     if pvar.data_type == DataType.BOOL:
@@ -835,7 +1014,7 @@ def import_existing_esp_project(
                                 id=lit_id,
                                 type="data.const_bool",
                                 properties={"value": rhs.lower() == "true"},
-                                position=NodePosition(x=40 + step_idx * 270, y=240),
+                                position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                             )
                         )
                     elif pvar.data_type == DataType.STRING:
@@ -844,7 +1023,7 @@ def import_existing_esp_project(
                                 id=lit_id,
                                 type="data.const_string",
                                 properties={"value": _parse_string_literal(rhs) or rhs},
-                                position=NodePosition(x=40 + step_idx * 270, y=240),
+                                position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                             )
                         )
                     else:
@@ -861,7 +1040,7 @@ def import_existing_esp_project(
                                 id=lit_id,
                                 type="data.const_number",
                                 properties={"value": num_v, "as_int": pvar.data_type == DataType.INT},
-                                position=NodePosition(x=40 + step_idx * 270, y=240),
+                                position=NodePosition(x=280 + ((step_idx - 1) % 5) * 270, y=240),
                             )
                         )
                     edges.append(
@@ -876,17 +1055,146 @@ def import_existing_esp_project(
                     )
                 continue
 
-            unmapped_lines.append(f"{graph_id}: {stmt[:120]}")
+            # Custom project function call: inicializarHardware(), piscarLed(2, 120), logMsg("...")
+            m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$", stmt, re.DOTALL)
+            if m_call and m_call.group(1) not in {"if", "for", "while", "switch", "return"}:
+                fn_name = m_call.group(1)
+                args_str = m_call.group(2).strip()
+                # Skip decorative empty banner logMsg("") lines to keep graph clean
+                if fn_name in {"logMsg", "logInfo", "logWarn", "logError"}:
+                    lit = _parse_string_literal(args_str)
+                    if lit is not None and (lit.strip() == "" or set(lit.strip()) <= {"=", "-"}):
+                        continue
+                target_gid = fn_graph_id_map.get(fn_name, "")
+                if fn_name in helper_fn_names and fn_name not in referenced_helpers:
+                    referenced_helpers.append(fn_name)
+                add_exec_block(
+                    "logic.call_function",
+                    {
+                        "function_name": fn_name,
+                        "args": args_str,
+                        "target_graph_id": target_gid,
+                    },
+                    label=f"{fn_name}()",
+                )
+                continue
+
+            # Control-flow block (if/else, for, while) -> preserve as readable visual logic.cpp_block
+            m_ctrl = re.match(r"^(if|for|while|switch)\s*\(([^)]+)\)", stmt)
+            if m_ctrl:
+                kw, cond = m_ctrl.group(1), m_ctrl.group(2).strip()
+                # Also record any project helper functions called inside the conditional
+                for called in re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(", stmt):
+                    if called in helper_fn_names and called not in referenced_helpers:
+                        referenced_helpers.append(called)
+                add_exec_block(
+                    "logic.cpp_block",
+                    {"summary": f"{kw} ({cond[:26]})", "code": stmt},
+                    label=f"{kw} ({cond[:22]})",
+                )
+                continue
+
+            # Other statement inside helper function or main
+            if graph_id in {"setup", "loop"}:
+                add_exec_block(
+                    "logic.cpp_block",
+                    {"summary": stmt[:28], "code": f"{stmt};"},
+                    label="C++ Custom",
+                )
+                unmapped_lines.append(f"{graph_id}: {stmt[:100]}")
 
         return GraphContainer(id=graph_id, name=name, kind=kind, nodes=nodes, edges=edges)
 
-    project.graphs.setup = _reconstruct_graph("setup", "Setup", "setup", setup_body)
-    project.graphs.loop = _reconstruct_graph("loop", "Loop", "loop", loop_body)
+    project.graphs.setup = _reconstruct_graph("setup", "Setup", "setup", setup_body, include_entry=True)
+    project.graphs.loop = _reconstruct_graph("loop", "Loop", "loop", loop_body, include_entry=True)
+
+    # Reconstruct helper functions referenced by Setup/Loop (prioritize non-logger modules, cap at 20)
+    logger_names = {"logMsg", "logInfo", "logWarn", "logError"}
+    prioritized_helpers = [
+        fn for fn in referenced_helpers if fn not in logger_names
+    ] + [fn for fn in referenced_helpers if fn in logger_names]
+    for fn_name in prioritized_helpers[:20]:
+        fn_body = all_functions.get(fn_name, "")
+        if not fn_body.strip():
+            continue
+        fn_graph = _reconstruct_graph(
+            fn_graph_id_map[fn_name], fn_name, "function", fn_body, include_entry=False
+        )
+        if fn_graph.nodes:
+            project.graphs.functions.append(fn_graph)
+
+    # 6. Auto-populate detected schematic components (buttons on INPUT_PULLUP pins)
+    gnd_added = False
+    btn_idx = 0
+    for gnum in sorted(detected_pins):
+        cfg = project.get_gpio_config(gnum)
+        if cfg is None:
+            continue
+        alias_up = cfg.alias.upper()
+        if cfg.mode == GpioMode.DIGITAL_IN and (
+            "BOTAO" in alias_up or "BTN" in alias_up or "BUTTON" in alias_up
+        ):
+            btn_idx += 1
+            cid = f"comp_btn_{gnum}"
+            snode_id = f"sch_{cid}"
+            label = f"Botão {cfg.alias} (GPIO{gnum})"
+            project.components.append(
+                ProjectComponentInstance(
+                    id=cid,
+                    component_id="generic.push-button",
+                    name=label,
+                    gpio_bindings={"t1": gnum},
+                    notes=f"Detectado automaticamente a partir do código ({cfg.alias}).",
+                )
+            )
+            project.schematic.nodes.append(
+                SchematicNode(
+                    id=snode_id,
+                    kind=SchematicNodeKind.COMPONENT,
+                    label=label,
+                    component_instance_id=cid,
+                    position=NodePosition(x=370, y=60 + (btn_idx - 1) * 140),
+                )
+            )
+            if not gnd_added:
+                project.schematic.nodes.append(
+                    SchematicNode(
+                        id="sch_gnd_auto",
+                        kind=SchematicNodeKind.GND_RAIL,
+                        label="GND (0V)",
+                        voltage_v=0.0,
+                        position=NodePosition(x=680, y=130),
+                    )
+                )
+                gnd_added = True
+            project.schematic.wires.append(
+                SchematicWire(
+                    id=f"w_auto_btn_{gnum}_1",
+                    from_node="sch_board",
+                    from_terminal=f"gpio:{gnum}",
+                    to_node=snode_id,
+                    to_terminal="t1",
+                    wire_kind="signal",
+                    net_label=cfg.alias or f"GPIO{gnum}",
+                    physical_verified=False,
+                )
+            )
+            project.schematic.wires.append(
+                SchematicWire(
+                    id=f"w_auto_btn_{gnum}_2",
+                    from_node=snode_id,
+                    from_terminal="t2",
+                    to_node="sch_gnd_auto",
+                    to_terminal="gnd",
+                    wire_kind="gnd",
+                    net_label="GND",
+                    physical_verified=False,
+                )
+            )
 
     if unmapped_lines:
         warnings.append(
-            f"{len(unmapped_lines)} instrução(ões) C++ avançada(s) não mapeada(s) para blocos visuais; "
-            "revise os blocos reconstruídos ou use regiões USER_CODE_BEGIN/END."
+            f"{len(unmapped_lines)} instrução(ões) C++ preservada(s) como Bloco C++ Customizado."
         )
 
     report = EspImportReport(
@@ -898,6 +1206,8 @@ def import_existing_esp_project(
         detected_framework=framework,
         detected_pins=sorted(detected_pins),
         detected_variables=[v.name for v in project.variables],
+        detected_functions=[f.name for f in project.graphs.functions],
+        source_files_scanned=[p.name for p in [*header_files, *source_files]],
         setup_blocks_count=len(project.graphs.setup.nodes),
         loop_blocks_count=len(project.graphs.loop.nodes),
         unmapped_lines=unmapped_lines,

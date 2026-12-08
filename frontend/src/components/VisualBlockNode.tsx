@@ -90,6 +90,12 @@ function summarizeBlock(
     chips.push(`${props.operator} ${props.b_literal ?? ""}`);
   if (node.type === "logic.boolean_op" && props.operator) chips.push(String(props.operator));
   if (node.type === "logic.repeat" && props.count !== undefined) chips.push(`${props.count}x`);
+  if (node.type === "logic.call_function" && props.function_name) {
+    chips.push(`${props.function_name}(${props.args ? String(props.args).slice(0, 14) : ""})`);
+  }
+  if (node.type === "logic.cpp_block" && props.summary) {
+    chips.push(String(props.summary).slice(0, 26));
+  }
   if (node.type === "data.math" && props.operator)
     chips.push(`${props.operator} ${props.b_literal ?? ""}`);
   if (node.type === "data.const_number" && props.value !== undefined)

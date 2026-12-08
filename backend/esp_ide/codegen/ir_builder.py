@@ -144,6 +144,8 @@ class _GraphLowerer:
                 "data.var_set",
                 "logic.if_else",
                 "logic.repeat",
+                "logic.call_function",
+                "logic.cpp_block",
             }
             roots = [n for n in self.graph.nodes if n.type in exec_types]
 
@@ -402,6 +404,19 @@ class _GraphLowerer:
                     )
                 )
                 current_id = self.outgoing_exec.get((node.id, "exec_done"))
+
+            elif node.type == "logic.call_function":
+                fn_name = str(node.properties.get("function_name", "")).strip()
+                args_str = str(node.properties.get("args", "")).strip()
+                if fn_name:
+                    stmts.append(RawCppStmt(code=f"{fn_name}({args_str});", source=src))
+                current_id = self.outgoing_exec.get((node.id, "exec_out"))
+
+            elif node.type == "logic.cpp_block":
+                code = str(node.properties.get("code", "")).strip()
+                if code:
+                    stmts.append(RawCppStmt(code=code, source=src))
+                current_id = self.outgoing_exec.get((node.id, "exec_out"))
 
             else:
                 # Check if this block comes from a registered LibraryAdapterDefinition
