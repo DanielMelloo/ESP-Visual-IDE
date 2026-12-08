@@ -335,6 +335,79 @@ export interface LoadedPackage {
 
 export type CenterTab = "pinout" | "matrix" | "blocks" | "schematic" | "cpp";
 
+export interface GeneratedFile {
+  path: string;
+  content: string;
+  source_block_map: Record<string, string>;
+}
+
+export interface CodegenResult {
+  files: GeneratedFile[];
+  warnings: string[];
+}
+
+export interface CodegenPreviewResponse {
+  valid: boolean;
+  validation: ValidationReport;
+  ir: Record<string, unknown>;
+  codegen: CodegenResult;
+}
+
+export interface PlatformIOStatus {
+  available: boolean;
+  executable?: string | null;
+  version?: string | null;
+  install_hint: string;
+}
+
+export interface SerialPortInfo {
+  port: string;
+  description: string;
+  hwid: string;
+}
+
+export interface BuildEnvironmentResponse {
+  platformio: PlatformIOStatus;
+  ports: SerialPortInfo[];
+}
+
+export interface CompilerDiagnostic {
+  file: string;
+  line: number;
+  column: number;
+  severity: string;
+  message: string;
+  source_block?: string | null;
+}
+
+export interface BuildResult {
+  action: string;
+  success: boolean;
+  exit_code: number;
+  command: string[];
+  build_dir: string;
+  stdout: string;
+  stderr: string;
+  duration_ms: number;
+  diagnostics: CompilerDiagnostic[];
+}
+
+export interface SerialLogLine {
+  id: number;
+  timestamp: string;
+  direction: "rx" | "tx" | "system";
+  text: string;
+}
+
+export interface SerialStatus {
+  connected: boolean;
+  port?: string | null;
+  baud_rate: number;
+  backend?: string | null;
+  error?: string | null;
+  lines: SerialLogLine[];
+}
+
 export type SelectionTarget =
   | { kind: "project" }
   | { kind: "board" }

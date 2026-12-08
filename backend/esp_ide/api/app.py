@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,19 @@ from esp_ide.blocks.models import (
     PortKind,
     ProjectVariable,
 )
+from esp_ide.build.platformio import (
+    BuildResult,
+    PlatformIOStatus,
+    SerialPortInfo,
+    detect_platformio,
+    list_serial_ports,
+    run_platformio_action,
+)
+from esp_ide.build.serial_monitor import SerialMonitorManager, SerialStatus
+from esp_ide.codegen import CodegenResult
+from esp_ide.codegen.cpp_generator import export_platformio_zip_bytes, generate_cpp_project
+from esp_ide.codegen.ir import ProgramIR
+from esp_ide.codegen.ir_builder import build_program_ir
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.hardware.registry import HardwareRegistry
@@ -126,6 +139,32 @@ class CreateGraphRequest(BaseModel):
     kind: str = Field(..., pattern=r"^(event|interrupt|timer|function)$")
 
 
+class CodegenPreviewResponse(BaseModel):
+    valid: bool
+    validation: ValidationReport
+    ir: ProgramIR
+    codegen: CodegenResult
+
+
+class BuildEnvironmentResponse(BaseModel):
+    platformio: PlatformIOStatus
+    ports: list[SerialPortInfo]
+
+
+class BuildActionRequest(BaseModel):
+    port: str | None = None
+    force: bool = False
+
+
+class SerialConnectRequest(BaseModel):
+    port: str = Field(..., min_length=1)
+    baud_rate: int = Field(default=115200, ge=300, le=2_000_000)
+
+
+class SerialSendRequest(BaseModel):
+    text: str
+
+
 class IdeRuntime:
     """Holds registries, package manager, and active project state."""
 
@@ -133,6 +172,7 @@ class IdeRuntime:
         self,
         builtin_packages_dir: Path,
         user_packages_dir: Path,
+        build_workspace_dir: Path,
     ) -> None:
         self.hardware_registry = HardwareRegistry()
         self.component_registry = ComponentRegistry()
@@ -143,8 +183,27 @@ class IdeRuntime:
             component_registry=self.component_registry,
         )
         self.package_manager.reload_all()
+        self.build_workspace_dir = build_workspace_dir
+        self.serial_monitor = SerialMonitorManager()
         self.project_file_path: Path | None = None
         self.project: ProjectModel = self._create_initial_project()
+
+    def generate_firmware(self) -> CodegenPreviewResponse:
+        snap = self.snapshot()
+        ir = build_program_ir(self.project, snap.board, snap.mcu)
+        codegen = generate_cpp_project(ir)
+        return CodegenPreviewResponse(
+            valid=snap.validation.valid,
+            validation=snap.validation,
+            ir=ir,
+            codegen=codegen,
+        )
+
+    def current_build_dir(self) -> Path:
+        slug = "".join(
+            ch.lower() if ch.isalnum() else "_" for ch in self.project.metadata.name
+        ).strip("_")
+        return self.build_workspace_dir / (slug or "esp32_project")
 
     def _create_initial_project(self) -> ProjectModel:
         boards = self.hardware_registry.list_boards()
@@ -394,13 +453,19 @@ def create_app(
     builtin_packages_dir: Path | None = None,
     user_packages_dir: Path | None = None,
     frontend_dist_dir: Path | None = None,
+    build_workspace_dir: Path | None = None,
 ) -> FastAPI:
     repo_root = resolve_repo_root()
     builtin_dir = builtin_packages_dir or (repo_root / "packages")
     user_dir = user_packages_dir or (repo_root / ".espide_user_packages")
     dist_dir = frontend_dist_dir or (repo_root / "frontend" / "dist")
+    build_dir = build_workspace_dir or (repo_root / ".espide_build")
 
-    runtime = IdeRuntime(builtin_packages_dir=builtin_dir, user_packages_dir=user_dir)
+    runtime = IdeRuntime(
+        builtin_packages_dir=builtin_dir,
+        user_packages_dir=user_dir,
+        build_workspace_dir=build_dir,
+    )
 
     app = FastAPI(title="ESP Visual IDE API", version=__version__)
     app.state.runtime = runtime
@@ -644,6 +709,99 @@ def create_app(
     @app.get("/api/project/export")
     def export_project() -> JSONResponse:
         return JSONResponse(content=runtime.project.model_dump(mode="json"))
+
+    # --- Phase 3: IR/AST, C++ Codegen, PlatformIO Build & Serial Monitor ---
+
+    @app.get("/api/codegen/generate", response_model=CodegenPreviewResponse)
+    def generate_code() -> CodegenPreviewResponse:
+        return runtime.generate_firmware()
+
+    @app.get("/api/codegen/export-zip")
+    def export_codegen_zip() -> Response:
+        preview = runtime.generate_firmware()
+        zip_bytes = export_platformio_zip_bytes(preview.codegen)
+        slug = "".join(
+            ch.lower() if ch.isalnum() else "-" for ch in runtime.project.metadata.name
+        ).strip("-")
+        filename = f"{slug or 'esp32-firmware'}-platformio.zip"
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    @app.get("/api/build/status", response_model=BuildEnvironmentResponse)
+    def build_status() -> BuildEnvironmentResponse:
+        return BuildEnvironmentResponse(
+            platformio=detect_platformio(),
+            ports=list_serial_ports(),
+        )
+
+    @app.post("/api/build/compile", response_model=BuildResult)
+    def build_compile(payload: BuildActionRequest | None = None) -> BuildResult:
+        req = payload or BuildActionRequest()
+        preview = runtime.generate_firmware()
+        if not preview.valid and not req.force:
+            return BuildResult(
+                action="compile",
+                success=False,
+                exit_code=2,
+                build_dir=str(runtime.current_build_dir()),
+                stderr=(
+                    f"Compilação bloqueada: o projeto possui {preview.validation.error_count} erro(s) "
+                    "de validação de hardware/blocos. Corrija-os no painel de Diagnósticos antes de compilar."
+                ),
+            )
+        return run_platformio_action(
+            codegen_result=preview.codegen,
+            build_dir=runtime.current_build_dir(),
+            action="compile",
+        )
+
+    @app.post("/api/build/upload", response_model=BuildResult)
+    def build_upload(payload: BuildActionRequest | None = None) -> BuildResult:
+        req = payload or BuildActionRequest()
+        preview = runtime.generate_firmware()
+        if not preview.valid and not req.force:
+            return BuildResult(
+                action="upload",
+                success=False,
+                exit_code=2,
+                build_dir=str(runtime.current_build_dir()),
+                stderr=(
+                    f"Upload bloqueado: o projeto possui {preview.validation.error_count} erro(s) "
+                    "de validação de hardware/blocos."
+                ),
+            )
+        # Release serial monitor if currently holding the port
+        if runtime.serial_monitor.status().connected:
+            runtime.serial_monitor.disconnect()
+        return run_platformio_action(
+            codegen_result=preview.codegen,
+            build_dir=runtime.current_build_dir(),
+            action="upload",
+            upload_port=req.port,
+        )
+
+    @app.get("/api/serial/status", response_model=SerialStatus)
+    def serial_status() -> SerialStatus:
+        return runtime.serial_monitor.status()
+
+    @app.post("/api/serial/connect", response_model=SerialStatus)
+    def serial_connect(payload: SerialConnectRequest) -> SerialStatus:
+        return runtime.serial_monitor.connect(payload.port, payload.baud_rate)
+
+    @app.post("/api/serial/disconnect", response_model=SerialStatus)
+    def serial_disconnect() -> SerialStatus:
+        return runtime.serial_monitor.disconnect()
+
+    @app.post("/api/serial/send", response_model=SerialStatus)
+    def serial_send(payload: SerialSendRequest) -> SerialStatus:
+        return runtime.serial_monitor.send(payload.text)
+
+    @app.post("/api/serial/clear", response_model=SerialStatus)
+    def serial_clear() -> SerialStatus:
+        return runtime.serial_monitor.clear()
 
     # Serve production React build when available
     if dist_dir.is_dir():

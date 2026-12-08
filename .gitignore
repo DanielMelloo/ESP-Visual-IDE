@@ -20,4 +20,5 @@ Thumbs.db
 
 # User runtime data
 .espide_user_packages/
+.espide_build/
 *.espide.json.bak

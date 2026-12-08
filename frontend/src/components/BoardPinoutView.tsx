@@ -22,6 +22,7 @@ import type {
   WorkspaceSnapshot,
 } from "../types/ide";
 import { BlockEditorView } from "./BlockEditorView";
+import { CodegenView } from "./CodegenView";
 
 interface BoardPinoutViewProps {
   workspace: WorkspaceSnapshot;
@@ -29,6 +30,7 @@ interface BoardPinoutViewProps {
   activeTab: CenterTab;
   activeGraphId: string;
   selection: SelectionTarget;
+  building: boolean;
   onChangeTab: (tab: CenterTab) => void;
   onSelectGraph: (graphId: string) => void;
   onSelect: (target: SelectionTarget) => void;
@@ -40,6 +42,9 @@ interface BoardPinoutViewProps {
     initial_value: unknown;
     is_const?: boolean;
   }) => Promise<void>;
+  onCompile: () => Promise<void>;
+  onUpload: () => Promise<void>;
+  onFocusBlock: (graphId: string, nodeId?: string) => void;
   onLog: (msg: string) => void;
 }
 
@@ -59,12 +64,16 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
   activeTab,
   activeGraphId,
   selection,
+  building,
   onChangeTab,
   onSelectGraph,
   onSelect,
   onSaveGraph,
   onCreateGraph,
   onCreateVariable,
+  onCompile,
+  onUpload,
+  onFocusBlock,
   onLog,
 }) => {
   const [filter, setFilter] = useState<MatrixFilter>("all");
@@ -353,8 +362,7 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
           onClick={() => onChangeTab("cpp")}
         >
           <Code2 size={14} />
-          <span>C++ Gerado</span>
-          <span className="soon-tag">Fase 3</span>
+          <span>C++ & IR/AST</span>
         </button>
       </div>
 
@@ -713,20 +721,28 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
         />
       )}
 
-      {(activeTab === "schematic" || activeTab === "cpp") && (
+      {activeTab === "cpp" && (
+        <CodegenView
+          workspace={workspace}
+          building={building}
+          onCompile={onCompile}
+          onUpload={onUpload}
+          onFocusBlock={onFocusBlock}
+          onLog={onLog}
+        />
+      )}
+
+      {activeTab === "schematic" && (
         <div className="roadmap-placeholder">
           <Cpu size={36} className="placeholder-icon" />
-          <h3>
-            {activeTab === "schematic" && "Esquema Elétrico Integrado (Fase 4)"}
-            {activeTab === "cpp" && "IR/AST, C++ Gerado e PlatformIO (Fase 3)"}
-          </h3>
+          <h3>Esquema Elétrico Integrado (Fase 4)</h3>
           <p>
-            Os grafos estruturados de <strong>Setup</strong> e <strong>Loop</strong> e o catálogo de
-            GPIOs já estão prontos no modelo <code>.espide.json</code>. Na próxima fase, esse modelo
-            será compilado em IR/AST → C++ e enviado para a placa via PlatformIO.
+            O catálogo de componentes e o modelo de ligações físicas já estão preparados no projeto{" "}
+            <code>.espide.json</code>. Na Fase 4, você poderá montar o esquema elétrico integrado
+            aos pinos e validar polaridade, alimentação e resistores.
           </p>
-          <button className="btn-accent" onClick={() => onChangeTab("blocks")}>
-            Ir para o Editor de Blocos
+          <button className="btn-accent" onClick={() => onChangeTab("cpp")}>
+            Ver Código C++ Gerado
           </button>
         </div>
       )}

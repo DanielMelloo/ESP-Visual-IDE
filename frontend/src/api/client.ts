@@ -2,11 +2,15 @@ import type {
   BlockDefinition,
   BlockNode,
   BoardDefinition,
+  BuildEnvironmentResponse,
+  BuildResult,
+  CodegenPreviewResponse,
   DataType,
   GpioConfig,
   GraphEdge,
   LoadedPackage,
   ProjectFeatures,
+  SerialStatus,
   WorkspaceSnapshot,
 } from "../types/ide";
 
@@ -128,4 +132,33 @@ export const ideApi = {
       body: JSON.stringify(jsonData),
     }),
   exportProjectJson: () => request<unknown>("/api/project/export"),
+
+  // Phase 3: Codegen, Build & Serial Monitor
+  generateCode: () => request<CodegenPreviewResponse>("/api/codegen/generate"),
+  getBuildStatus: () => request<BuildEnvironmentResponse>("/api/build/status"),
+  compileFirmware: (force = false) =>
+    request<BuildResult>("/api/build/compile", {
+      method: "POST",
+      body: JSON.stringify({ force }),
+    }),
+  uploadFirmware: (port?: string, force = false) =>
+    request<BuildResult>("/api/build/upload", {
+      method: "POST",
+      body: JSON.stringify({ port: port || null, force }),
+    }),
+  getSerialStatus: () => request<SerialStatus>("/api/serial/status"),
+  connectSerial: (port: string, baud_rate: number) =>
+    request<SerialStatus>("/api/serial/connect", {
+      method: "POST",
+      body: JSON.stringify({ port, baud_rate }),
+    }),
+  disconnectSerial: () =>
+    request<SerialStatus>("/api/serial/disconnect", { method: "POST" }),
+  sendSerial: (text: string) =>
+    request<SerialStatus>("/api/serial/send", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }),
+  clearSerial: () =>
+    request<SerialStatus>("/api/serial/clear", { method: "POST" }),
 };

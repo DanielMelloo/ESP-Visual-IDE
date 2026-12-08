@@ -1472,3 +1472,237 @@ body,
 .react-flow__controls button:hover {
   background: #1c293d !important;
 }
+
+/* Phase 3: C++ Codegen, IR Viewer, PlatformIO Build & Serial Monitor */
+.codegen-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.codegen-sidebar {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: #0d141f;
+  min-height: 0;
+}
+
+.codegen-file-list {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.codegen-file-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+
+.codegen-file-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.codegen-file-btn.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.codegen-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+.codegen-meta-box {
+  margin: auto 8px 10px;
+  padding: 10px;
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pipeline-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10.5px;
+  color: #7dd3fc;
+}
+
+.codegen-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #0a0f17;
+}
+
+.codegen-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.codegen-toolbar-left,
+.codegen-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.code-viewer {
+  padding: 8px 0;
+  background: #090e15;
+}
+
+.code-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.code-table tr:hover {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.code-table tr.mapped-line {
+  background: rgba(56, 189, 248, 0.03);
+}
+
+.code-ln {
+  width: 46px;
+  text-align: right;
+  padding: 0 10px 0 8px;
+  color: #475569;
+  user-select: none;
+  border-right: 1px solid #172131;
+}
+
+.code-text {
+  padding: 0 12px;
+  color: #e2e8f0;
+}
+
+.code-text pre {
+  margin: 0;
+  font-family: inherit;
+  white-space: pre;
+}
+
+.code-origin {
+  width: 1%;
+  white-space: nowrap;
+  padding-right: 10px;
+}
+
+.origin-pill {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.origin-pill:hover {
+  background: rgba(56, 189, 248, 0.25);
+}
+
+.count-pill.ok {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+.build-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+}
+
+.build-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.compact-select {
+  background: var(--bg-root);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.console-output {
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  background: #080c12;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: #cbd5e1;
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.serial-tx-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.serial-tx-form input {
+  background: var(--bg-root);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  width: 220px;
+}
+
+.serial-line.dir-tx {
+  color: #7dd3fc;
+}
+
+.serial-line.dir-system {
+  color: #fcd34d;
+}
+
+.serial-dir {
+  font-size: 10px;
+  font-weight: 700;
+}

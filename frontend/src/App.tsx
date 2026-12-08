@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ideApi } from "./api/client";
 import { BoardPinoutView } from "./components/BoardPinoutView";
-import { BottomPanel } from "./components/BottomPanel";
+import { BottomPanel, type BottomTab } from "./components/BottomPanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { NewProjectModal, PackageManagerModal } from "./components/Modals";
 import { ProjectTree } from "./components/ProjectTree";
@@ -9,6 +9,8 @@ import { TopBar } from "./components/TopBar";
 import type {
   BlockDefinition,
   BlockNode,
+  BuildEnvironmentResponse,
+  BuildResult,
   CenterTab,
   DataType,
   GpioConfig,
@@ -34,14 +36,28 @@ export const App: React.FC = () => {
   const [catalog, setCatalog] = useState<BlockDefinition[]>([]);
   const [activeTab, setActiveTab] = useState<CenterTab>("blocks");
   const [activeGraphId, setActiveGraphId] = useState<string>("loop");
+  const [bottomTab, setBottomTab] = useState<BottomTab>("diagnostics");
   const [selection, setSelection] = useState<SelectionTarget>({ kind: "gpio", gpio: 2 });
   const [loadingError, setLoadingError] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [pkgModalOpen, setPkgModalOpen] = useState(false);
+  const [buildEnv, setBuildEnv] = useState<BuildEnvironmentResponse | null>(null);
+  const [buildResult, setBuildResult] = useState<BuildResult | null>(null);
+  const [building, setBuilding] = useState(false);
+  const [selectedPort, setSelectedPort] = useState("");
   const [messages, setMessages] = useState<Array<{ id: number; time: string; text: string }>>([]);
 
   const logMessage = useCallback((text: string) => {
     setMessages((prev) => [{ id: Date.now() + Math.random(), time: nowTime(), text }, ...prev]);
+  }, []);
+
+  const refreshBuildEnv = useCallback(async () => {
+    try {
+      const env = await ideApi.getBuildStatus();
+      setBuildEnv(env);
+    } catch {
+      // ignore if backend unavailable
+    }
   }, []);
 
   const refreshWorkspace = useCallback(async () => {
@@ -60,9 +76,52 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     void refreshWorkspace().then(() => {
-      logMessage("ESP Visual IDE (Fase 2) iniciado. Editor de blocos e pacote ESP32 carregados.");
+      logMessage(
+        "ESP Visual IDE (Fase 3) iniciado. IR/AST, gerador C++ e integração PlatformIO prontos."
+      );
     });
-  }, [refreshWorkspace, logMessage]);
+    void refreshBuildEnv();
+  }, [refreshWorkspace, refreshBuildEnv, logMessage]);
+
+  const handleCompile = useCallback(async () => {
+    setBuilding(true);
+    setBottomTab("build");
+    logMessage("Gerando IR/AST → C++ e iniciando compilação PlatformIO...");
+    try {
+      const res = await ideApi.compileFirmware(false);
+      setBuildResult(res);
+      logMessage(
+        res.success
+          ? `Compilação concluída com sucesso em ${res.duration_ms} ms.`
+          : `Compilação encerrada com código ${res.exit_code}. Verifique a aba Compilação PlatformIO.`
+      );
+    } catch (err) {
+      logMessage(`Erro ao compilar: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBuilding(false);
+    }
+  }, [logMessage]);
+
+  const handleUpload = useCallback(async () => {
+    setBuilding(true);
+    setBottomTab("build");
+    logMessage(
+      `Iniciando upload de firmware${selectedPort ? ` em ${selectedPort}` : " (porta automática)"}...`
+    );
+    try {
+      const res = await ideApi.uploadFirmware(selectedPort || undefined, false);
+      setBuildResult(res);
+      logMessage(
+        res.success
+          ? `Upload concluído com sucesso em ${res.duration_ms} ms.`
+          : `Upload falhou (exit ${res.exit_code}).`
+      );
+    } catch (err) {
+      logMessage(`Erro no upload: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBuilding(false);
+    }
+  }, [selectedPort, logMessage]);
 
   const handleUpdateGpio = async (gpio: number, patch: Partial<GpioConfig>) => {
     const snap = await ideApi.updateGpio(gpio, patch);
@@ -248,10 +307,12 @@ export const App: React.FC = () => {
     <div className="ide-shell">
       <TopBar
         workspace={workspace}
+        building={building}
         onNewProject={() => setNewModalOpen(true)}
         onOpenProjectFile={(f) => void handleOpenProjectFile(f)}
         onExportProject={() => void handleExportProject()}
         onOpenPackages={() => setPkgModalOpen(true)}
+        onCompile={() => void handleCompile()}
         onToggleWifi={() =>
           void handleUpdateProject({
             features: {
@@ -300,12 +361,16 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           activeGraphId={activeGraphId}
           selection={selection}
+          building={building}
           onChangeTab={setActiveTab}
           onSelectGraph={setActiveGraphId}
           onSelect={setSelection}
           onSaveGraph={handleSaveGraph}
           onCreateGraph={handleCreateGraph}
           onCreateVariable={handleCreateVariable}
+          onCompile={handleCompile}
+          onUpload={handleUpload}
+          onFocusBlock={handleFocusBlock}
           onLog={logMessage}
         />
 
@@ -326,6 +391,16 @@ export const App: React.FC = () => {
       <BottomPanel
         validation={workspace.validation}
         messages={messages}
+        activeTab={bottomTab}
+        onChangeTab={setBottomTab}
+        buildEnv={buildEnv}
+        buildResult={buildResult}
+        building={building}
+        selectedPort={selectedPort}
+        onSelectPort={setSelectedPort}
+        onRefreshBuildEnv={refreshBuildEnv}
+        onCompile={handleCompile}
+        onUpload={handleUpload}
         onSelect={setSelection}
         onFocusBlock={handleFocusBlock}
       />

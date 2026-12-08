@@ -4,6 +4,7 @@ import {
   Download,
   FilePlus2,
   FolderOpen,
+  Hammer,
   Package,
   Radio,
   Terminal,
@@ -15,10 +16,12 @@ import type { WorkspaceSnapshot } from "../types/ide";
 
 interface TopBarProps {
   workspace: WorkspaceSnapshot;
+  building: boolean;
   onNewProject: () => void;
   onOpenProjectFile: (file: File) => void;
   onExportProject: () => void;
   onOpenPackages: () => void;
+  onCompile: () => void;
   onToggleWifi: () => void;
   onToggleSerial: () => void;
   onSelectBoard: () => void;
@@ -26,10 +29,12 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   workspace,
+  building,
   onNewProject,
   onOpenProjectFile,
   onExportProject,
   onOpenPackages,
+  onCompile,
   onToggleWifi,
   onToggleSerial,
   onSelectBoard,
@@ -43,7 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="brand">
           <Cpu size={18} className="brand-icon" />
           <span className="brand-title">ESP Visual IDE</span>
-          <span className="phase-pill">Fase 2</span>
+          <span className="phase-pill">Fase 3</span>
         </div>
 
         <div className="divider-v" />
@@ -142,9 +147,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>Exportar</span>
         </button>
 
-        <button className="btn-accent" onClick={onOpenPackages} title="Gerenciar pacotes de hardware">
+        <button className="btn-ghost" onClick={onOpenPackages} title="Gerenciar pacotes de hardware">
           <Package size={15} />
           <span>Pacotes ({packages_count})</span>
+        </button>
+
+        <button
+          className="btn-accent"
+          onClick={onCompile}
+          disabled={building}
+          title="Gerar C++ e compilar via PlatformIO"
+        >
+          <Hammer size={15} />
+          <span>{building ? "Compilando..." : "Compilar"}</span>
         </button>
       </div>
     </header>

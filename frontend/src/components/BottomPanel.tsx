@@ -1,31 +1,90 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   Hammer,
   Info,
   MessageSquare,
+  Plug,
+  PlugZap,
+  RefreshCw,
+  Send,
   Terminal,
+  Trash2,
+  Upload,
   XCircle,
 } from "lucide-react";
-import type { Diagnostic, SelectionTarget, ValidationReport } from "../types/ide";
+import { ideApi } from "../api/client";
+import type {
+  BuildEnvironmentResponse,
+  BuildResult,
+  Diagnostic,
+  SelectionTarget,
+  SerialStatus,
+  ValidationReport,
+} from "../types/ide";
+
+export type BottomTab = "diagnostics" | "messages" | "build" | "serial";
 
 interface BottomPanelProps {
   validation: ValidationReport;
   messages: Array<{ id: number; time: string; text: string }>;
+  activeTab: BottomTab;
+  onChangeTab: (tab: BottomTab) => void;
+  buildEnv: BuildEnvironmentResponse | null;
+  buildResult: BuildResult | null;
+  building: boolean;
+  selectedPort: string;
+  onSelectPort: (port: string) => void;
+  onRefreshBuildEnv: () => Promise<void>;
+  onCompile: () => Promise<void>;
+  onUpload: () => Promise<void>;
   onSelect: (target: SelectionTarget) => void;
   onFocusBlock: (graphId: string, nodeId?: string) => void;
 }
 
-type BottomTab = "diagnostics" | "messages" | "build" | "serial";
-
 export const BottomPanel: React.FC<BottomPanelProps> = ({
   validation,
   messages,
+  activeTab,
+  onChangeTab,
+  buildEnv,
+  buildResult,
+  building,
+  selectedPort,
+  onSelectPort,
+  onRefreshBuildEnv,
+  onCompile,
+  onUpload,
   onSelect,
   onFocusBlock,
 }) => {
-  const [tab, setTab] = useState<BottomTab>("diagnostics");
+  const [serialStatus, setSerialStatus] = useState<SerialStatus>({
+    connected: false,
+    baud_rate: 115200,
+    lines: [],
+  });
+  const [baudRate, setBaudRate] = useState<number>(115200);
+  const [txInput, setTxInput] = useState("");
+
+  useEffect(() => {
+    if (activeTab !== "serial" && !serialStatus.connected) return;
+    let alive = true;
+    const poll = async () => {
+      try {
+        const st = await ideApi.getSerialStatus();
+        if (alive) setSerialStatus(st);
+      } catch {
+        // ignore transient poll error
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), serialStatus.connected ? 600 : 2500);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [activeTab, serialStatus.connected]);
 
   const jumpToDiagnostic = (diag: Diagnostic) => {
     if (diag.graph_id) {
@@ -43,12 +102,32 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     }
   };
 
+  const handleToggleSerial = async () => {
+    if (serialStatus.connected) {
+      const st = await ideApi.disconnectSerial();
+      setSerialStatus(st);
+    } else {
+      const port = selectedPort || buildEnv?.ports[0]?.port || "";
+      if (!port) return;
+      const st = await ideApi.connectSerial(port, baudRate);
+      setSerialStatus(st);
+    }
+  };
+
+  const handleSendSerial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!txInput.trim()) return;
+    const st = await ideApi.sendSerial(txInput);
+    setSerialStatus(st);
+    setTxInput("");
+  };
+
   return (
     <section className="panel panel-bottom">
       <div className="bottom-tabs">
         <button
-          className={`tab-btn ${tab === "diagnostics" ? "active" : ""}`}
-          onClick={() => setTab("diagnostics")}
+          className={`tab-btn ${activeTab === "diagnostics" ? "active" : ""}`}
+          onClick={() => onChangeTab("diagnostics")}
         >
           <AlertTriangle size={13} />
           <span>Diagnósticos</span>
@@ -61,39 +140,43 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         </button>
 
         <button
-          className={`tab-btn ${tab === "messages" ? "active" : ""}`}
-          onClick={() => setTab("messages")}
+          className={`tab-btn ${activeTab === "messages" ? "active" : ""}`}
+          onClick={() => onChangeTab("messages")}
         >
           <MessageSquare size={13} />
           <span>Mensagens ({messages.length})</span>
         </button>
 
         <button
-          className={`tab-btn ${tab === "build" ? "active" : ""}`}
-          onClick={() => setTab("build")}
+          className={`tab-btn ${activeTab === "build" ? "active" : ""}`}
+          onClick={() => onChangeTab("build")}
         >
           <Hammer size={13} />
           <span>Compilação PlatformIO</span>
-          <span className="soon-tag">Fase 3</span>
+          {buildResult && (
+            <span className={`count-pill ${buildResult.success ? "ok" : "err"}`}>
+              {buildResult.success ? "OK" : "FALHA"}
+            </span>
+          )}
         </button>
 
         <button
-          className={`tab-btn ${tab === "serial" ? "active" : ""}`}
-          onClick={() => setTab("serial")}
+          className={`tab-btn ${activeTab === "serial" ? "active" : ""}`}
+          onClick={() => onChangeTab("serial")}
         >
           <Terminal size={13} />
           <span>Monitor Serial</span>
-          <span className="soon-tag">Fase 3</span>
+          {serialStatus.connected && <span className="count-pill ok">ON</span>}
         </button>
       </div>
 
       <div className="panel-scroll bottom-body">
-        {tab === "diagnostics" && (
+        {activeTab === "diagnostics" && (
           <>
             {validation.diagnostics.length === 0 ? (
               <div className="diag-empty">
                 <CheckCircle2 size={16} />
-                <span>Nenhum erro ou aviso de hardware detectado.</span>
+                <span>Nenhum erro ou aviso de hardware ou grafo detectado.</span>
               </div>
             ) : (
               <div className="diag-list">
@@ -133,7 +216,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           </>
         )}
 
-        {tab === "messages" && (
+        {activeTab === "messages" && (
           <div className="msg-list">
             {messages.map((m) => (
               <div key={m.id} className="msg-row">
@@ -144,15 +227,189 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           </div>
         )}
 
-        {tab === "build" && (
-          <div className="diag-empty muted">
-            Integração com PlatformIO CLI será ativada na Fase 3 (IR/AST → C++ → Build & Upload).
+        {activeTab === "build" && (
+          <div className="build-pane">
+            <div className="build-bar">
+              <span
+                className={`chip ${buildEnv?.platformio.available ? "ok" : "warn"}`}
+                title={buildEnv?.platformio.executable ?? buildEnv?.platformio.install_hint}
+              >
+                {buildEnv?.platformio.available
+                  ? `PlatformIO: ${buildEnv.platformio.version ?? "OK"}`
+                  : "PlatformIO CLI não encontrado"}
+              </span>
+
+              <select
+                className="compact-select"
+                value={selectedPort}
+                onChange={(e) => onSelectPort(e.target.value)}
+              >
+                <option value="">Porta automática (USB)</option>
+                {(buildEnv?.ports ?? []).map((p) => (
+                  <option key={p.port} value={p.port}>
+                    {p.port} {p.description ? `— ${p.description}` : ""}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                className="btn-ghost small-btn"
+                onClick={() => void onRefreshBuildEnv()}
+                title="Atualizar detecção do PlatformIO e portas USB"
+              >
+                <RefreshCw size={12} />
+              </button>
+
+              <button
+                className="btn-accent small-btn"
+                onClick={() => void onCompile()}
+                disabled={building}
+              >
+                <Hammer size={12} />
+                <span>{building ? "Compilando..." : "Compilar"}</span>
+              </button>
+
+              <button
+                className="btn-ghost small-btn"
+                onClick={() => void onUpload()}
+                disabled={building}
+              >
+                <Upload size={12} />
+                <span>Upload</span>
+              </button>
+
+              {buildResult && (
+                <span className="mono muted" style={{ marginLeft: "auto", fontSize: 11 }}>
+                  exit {buildResult.exit_code} · {buildResult.duration_ms} ms · {buildResult.build_dir}
+                </span>
+              )}
+            </div>
+
+            {buildResult?.diagnostics && buildResult.diagnostics.length > 0 && (
+              <div className="diag-list" style={{ marginBottom: 6 }}>
+                {buildResult.diagnostics.map((cd, i) => (
+                  <div
+                    key={i}
+                    className={`diag-row sev-${cd.severity}`}
+                    onClick={() => {
+                      if (cd.source_block) {
+                        const [gId, nId] = cd.source_block.split(":");
+                        onFocusBlock(gId, nId);
+                      }
+                    }}
+                  >
+                    <span className="diag-icon">
+                      {cd.severity === "error" ? <XCircle size={13} /> : <AlertTriangle size={13} />}
+                    </span>
+                    <span className="diag-code mono">
+                      {cd.file}:{cd.line}:{cd.column}
+                    </span>
+                    <span className="diag-target mono">{cd.source_block ?? "C++"}</span>
+                    <span className="diag-msg">{cd.message}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <pre className="console-output mono">
+              {buildResult
+                ? [buildResult.stdout, buildResult.stderr].filter(Boolean).join("\n") ||
+                  "(sem saída de console)"
+                : buildEnv?.platformio.available
+                  ? "Pronto para compilar. Clique em 'Compilar' para gerar o firmware com PlatformIO."
+                  : buildEnv?.platformio.install_hint ?? "Verificando ambiente PlatformIO..."}
+            </pre>
           </div>
         )}
 
-        {tab === "serial" && (
-          <div className="diag-empty muted">
-            Monitor Serial USB (115200 bps) será integrado na Fase 3 junto ao fluxo de upload.
+        {activeTab === "serial" && (
+          <div className="build-pane">
+            <div className="build-bar">
+              <select
+                className="compact-select"
+                value={selectedPort}
+                onChange={(e) => onSelectPort(e.target.value)}
+                disabled={serialStatus.connected}
+              >
+                <option value="">Selecione uma porta COM/TTY...</option>
+                {(buildEnv?.ports ?? []).map((p) => (
+                  <option key={p.port} value={p.port}>
+                    {p.port} {p.description ? `— ${p.description}` : ""}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="compact-select"
+                value={baudRate}
+                onChange={(e) => setBaudRate(Number(e.target.value))}
+                disabled={serialStatus.connected}
+              >
+                <option value={9600}>9600 bps</option>
+                <option value={57600}>57600 bps</option>
+                <option value={115200}>115200 bps</option>
+                <option value={921600}>921600 bps</option>
+              </select>
+
+              <button
+                className="btn-ghost small-btn"
+                onClick={() => void onRefreshBuildEnv()}
+                title="Atualizar portas seriais"
+              >
+                <RefreshCw size={12} />
+              </button>
+
+              <button
+                className={serialStatus.connected ? "btn-danger small-btn" : "btn-accent small-btn"}
+                onClick={() => void handleToggleSerial()}
+                disabled={!serialStatus.connected && !selectedPort && (buildEnv?.ports.length ?? 0) === 0}
+              >
+                {serialStatus.connected ? <PlugZap size={12} /> : <Plug size={12} />}
+                <span>{serialStatus.connected ? "Desconectar" : "Conectar"}</span>
+              </button>
+
+              <button
+                className="btn-ghost small-btn"
+                onClick={() => void ideApi.clearSerial().then(setSerialStatus)}
+                title="Limpar log serial"
+              >
+                <Trash2 size={12} />
+              </button>
+
+              <form onSubmit={handleSendSerial} className="serial-tx-form">
+                <input
+                  type="text"
+                  value={txInput}
+                  onChange={(e) => setTxInput(e.target.value)}
+                  placeholder="Enviar linha pela Serial..."
+                  disabled={!serialStatus.connected}
+                />
+                <button
+                  type="submit"
+                  className="btn-ghost small-btn"
+                  disabled={!serialStatus.connected}
+                >
+                  <Send size={12} />
+                </button>
+              </form>
+            </div>
+
+            {serialStatus.error && <div className="banner err">{serialStatus.error}</div>}
+
+            <div className="console-output mono">
+              {serialStatus.lines.length === 0 ? (
+                <span className="muted">
+                  Nenhuma mensagem serial recebida. Conecte um ESP32 via USB e clique em Conectar.
+                </span>
+              ) : (
+                serialStatus.lines.map((ln) => (
+                  <div key={ln.id} className={`serial-line dir-${ln.direction}`}>
+                    <span className="muted">[{ln.timestamp}]</span>{" "}
+                    <span className="serial-dir">{ln.direction.toUpperCase()}</span> {ln.text}
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         )}
       </div>
