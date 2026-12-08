@@ -3,6 +3,7 @@ import type {
   BlockNode,
   BoardDefinition,
   BuildEnvironmentResponse,
+  BuildJobStatus,
   BuildResult,
   CodegenPreviewResponse,
   ComponentDefinition,
@@ -184,6 +185,18 @@ export const ideApi = {
   // Phase 3: Codegen, Build & Serial Monitor
   generateCode: () => request<CodegenPreviewResponse>("/api/codegen/generate"),
   getBuildStatus: () => request<BuildEnvironmentResponse>("/api/build/status"),
+  getBuildJob: () => request<BuildJobStatus>("/api/build/job"),
+  startBuildJob: (payload: { action: "compile" | "upload"; port?: string; force?: boolean }) =>
+    request<BuildJobStatus>("/api/build/start", {
+      method: "POST",
+      body: JSON.stringify({
+        action: payload.action,
+        port: payload.port || null,
+        force: Boolean(payload.force),
+      }),
+    }),
+  cancelBuildJob: () =>
+    request<BuildJobStatus>("/api/build/cancel", { method: "POST" }),
   compileFirmware: (force = false) =>
     request<BuildResult>("/api/build/compile", {
       method: "POST",

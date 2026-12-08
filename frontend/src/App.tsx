@@ -16,7 +16,7 @@ import type {
   BlockDefinition,
   BlockNode,
   BuildEnvironmentResponse,
-  BuildResult,
+  BuildJobStatus,
   CenterTab,
   ComponentDefinition,
   DataType,
@@ -53,10 +53,10 @@ export const App: React.FC = () => {
   const [openEspModalOpen, setOpenEspModalOpen] = useState(false);
   const [pkgModalOpen, setPkgModalOpen] = useState(false);
   const [buildEnv, setBuildEnv] = useState<BuildEnvironmentResponse | null>(null);
-  const [buildResult, setBuildResult] = useState<BuildResult | null>(null);
-  const [building, setBuilding] = useState(false);
+  const [buildJob, setBuildJob] = useState<BuildJobStatus | null>(null);
   const [selectedPort, setSelectedPort] = useState("");
   const [messages, setMessages] = useState<Array<{ id: number; time: string; text: string }>>([]);
+  const building = buildJob?.status === "running";
 
   // Resizable & collapsible panel layout (persisted in localStorage)
   const [leftWidth, resizeLeft, resetLeft] = usePersistedNumber("espide.leftWidth", 280, 180, 520);
@@ -104,47 +104,120 @@ export const App: React.FC = () => {
     void refreshBuildEnv();
   }, [refreshWorkspace, refreshBuildEnv, logMessage]);
 
+  // Poll streaming build progress while a PlatformIO job is running
+  useEffect(() => {
+    if (buildJob?.status !== "running") return;
+    let alive = true;
+    const timer = window.setInterval(async () => {
+      try {
+        const next = await ideApi.getBuildJob();
+        if (!alive) return;
+        setBuildJob(next);
+        if (next.status !== "running") {
+          logMessage(
+            next.status === "success"
+              ? `${next.stage} (${(next.elapsed_ms / 1000).toFixed(1)}s).`
+              : `${next.stage}${next.error_summary ? ` — ${next.error_summary}` : ""}`
+          );
+        }
+      } catch (err) {
+        if (!alive) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        setBuildJob((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "failed",
+                stage: "Erro de comunicação com o backend",
+                error_summary: msg,
+              }
+            : null
+        );
+      }
+    }, 350);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [buildJob?.status, logMessage]);
+
   const handleCompile = useCallback(async () => {
-    setBuilding(true);
     setBottomTab("build");
     setBottomCollapsed(false);
     logMessage("Gerando IR/AST → C++ e iniciando compilação PlatformIO...");
     try {
-      const res = await ideApi.compileFirmware(false);
-      setBuildResult(res);
-      logMessage(
-        res.success
-          ? `Compilação concluída com sucesso em ${res.duration_ms} ms.`
-          : `Compilação encerrada com código ${res.exit_code}. Verifique a aba Compilação PlatformIO.`
-      );
+      const job = await ideApi.startBuildJob({ action: "compile", force: false });
+      setBuildJob(job);
+      if (job.status !== "running") {
+        logMessage(job.error_summary || job.stage);
+      }
     } catch (err) {
-      logMessage(`Erro ao compilar: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setBuilding(false);
+      const msg = err instanceof Error ? err.message : String(err);
+      setBuildJob({
+        job_id: Date.now(),
+        status: "failed",
+        action: "compile",
+        stage: "Falha ao iniciar compilação",
+        progress_pct: 0,
+        exit_code: -1,
+        command: [],
+        build_dir: "",
+        elapsed_ms: 0,
+        error_summary: msg,
+        memory_summary: [],
+        lines: [`[ERRO] ${msg}`],
+        diagnostics: [],
+      });
+      logMessage(`Erro ao compilar: ${msg}`);
     }
-  }, [logMessage]);
+  }, [logMessage, setBottomCollapsed]);
 
   const handleUpload = useCallback(async () => {
-    setBuilding(true);
     setBottomTab("build");
     setBottomCollapsed(false);
     logMessage(
       `Iniciando upload de firmware${selectedPort ? ` em ${selectedPort}` : " (porta automática)"}...`
     );
     try {
-      const res = await ideApi.uploadFirmware(selectedPort || undefined, false);
-      setBuildResult(res);
-      logMessage(
-        res.success
-          ? `Upload concluído com sucesso em ${res.duration_ms} ms.`
-          : `Upload falhou (exit ${res.exit_code}).`
-      );
+      const job = await ideApi.startBuildJob({
+        action: "upload",
+        port: selectedPort || undefined,
+        force: false,
+      });
+      setBuildJob(job);
+      if (job.status !== "running") {
+        logMessage(job.error_summary || job.stage);
+      }
     } catch (err) {
-      logMessage(`Erro no upload: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setBuilding(false);
+      const msg = err instanceof Error ? err.message : String(err);
+      setBuildJob({
+        job_id: Date.now(),
+        status: "failed",
+        action: "upload",
+        stage: "Falha ao iniciar upload",
+        progress_pct: 0,
+        exit_code: -1,
+        command: [],
+        build_dir: "",
+        elapsed_ms: 0,
+        error_summary: msg,
+        memory_summary: [],
+        lines: [`[ERRO] ${msg}`],
+        diagnostics: [],
+      });
+      logMessage(`Erro no upload: ${msg}`);
     }
-  }, [selectedPort, logMessage]);
+  }, [selectedPort, logMessage, setBottomCollapsed]);
+
+  const handleCancelBuild = useCallback(async () => {
+    try {
+      const job = await ideApi.cancelBuildJob();
+      setBuildJob(job);
+      logMessage("Compilação/upload cancelado pelo usuário.");
+    } catch {
+      // ignore
+    }
+  }, [logMessage]);
 
   const handleUpdateGpio = async (gpio: number, patch: Partial<GpioConfig>) => {
     const snap = await ideApi.updateGpio(gpio, patch);
@@ -512,13 +585,14 @@ export const App: React.FC = () => {
         onToggleCollapse={() => setBottomCollapsed((v) => !v)}
         onChangeTab={setBottomTab}
         buildEnv={buildEnv}
-        buildResult={buildResult}
+        buildJob={buildJob}
         building={building}
         selectedPort={selectedPort}
         onSelectPort={setSelectedPort}
         onRefreshBuildEnv={refreshBuildEnv}
         onCompile={handleCompile}
         onUpload={handleUpload}
+        onCancelBuild={handleCancelBuild}
         onSelect={setSelection}
         onFocusBlock={handleFocusBlock}
         onOpenSchematic={handleOpenSchematic}

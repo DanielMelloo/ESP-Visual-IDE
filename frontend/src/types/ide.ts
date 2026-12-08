@@ -463,6 +463,22 @@ export interface BuildResult {
   diagnostics: CompilerDiagnostic[];
 }
 
+export interface BuildJobStatus {
+  job_id: number;
+  status: "idle" | "running" | "success" | "failed" | "blocked" | "cancelled";
+  action: "compile" | "upload" | string;
+  stage: string;
+  progress_pct: number;
+  exit_code?: number | null;
+  command: string[];
+  build_dir: string;
+  elapsed_ms: number;
+  error_summary?: string | null;
+  memory_summary: string[];
+  lines: string[];
+  diagnostics: CompilerDiagnostic[];
+}
+
 export interface SerialLogLine {
   id: number;
   timestamp: string;

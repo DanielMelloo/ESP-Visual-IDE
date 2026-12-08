@@ -24,6 +24,7 @@ from esp_ide.blocks.models import (
     PortKind,
     ProjectVariable,
 )
+from esp_ide.build.job_manager import BuildJobManager, BuildJobStatus
 from esp_ide.build.platformio import (
     BuildResult,
     PlatformIOStatus,
@@ -171,6 +172,12 @@ class BuildActionRequest(BaseModel):
     force: bool = False
 
 
+class StartBuildJobRequest(BaseModel):
+    action: str = Field(default="compile", pattern=r"^(compile|upload)$")
+    port: str | None = None
+    force: bool = False
+
+
 class SerialConnectRequest(BaseModel):
     port: str = Field(..., min_length=1)
     baud_rate: int = Field(default=115200, ge=300, le=2_000_000)
@@ -243,6 +250,8 @@ class IdeRuntime:
         self.package_manager.reload_all()
         self.build_workspace_dir = build_workspace_dir
         self.serial_monitor = SerialMonitorManager()
+        self.build_jobs = BuildJobManager()
+        self.imported_pio_dir: Path | None = None
         self.project_file_path: Path | None = None
         self.project: ProjectModel = self._create_initial_project()
 
@@ -763,6 +772,7 @@ def create_app(
             description=payload.description,
         )
         runtime.project_file_path = None
+        runtime.imported_pio_dir = None
         return runtime.snapshot()
 
     @app.patch("/api/project/metadata", response_model=WorkspaceSnapshot)
@@ -930,6 +940,15 @@ def create_app(
         except EspProjectImportError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         runtime.project = proj
+        src_path = Path(payload.path).resolve()
+        pio_dir = src_path if src_path.is_dir() else src_path.parent
+        # If imported from a multi-file PlatformIO project (extra .cpp/.h modules), remember its directory for compilation
+        has_extra_modules = (
+            (pio_dir / "platformio.ini").is_file()
+            and (pio_dir / "src").is_dir()
+            and len(list((pio_dir / "src").glob("*.cpp"))) > 1
+        )
+        runtime.imported_pio_dir = pio_dir if has_extra_modules else None
         runtime.project_file_path = (
             Path(report.source_path) if report.source_format == "espide_json" else None
         )
@@ -1001,6 +1020,48 @@ def create_app(
         return BuildEnvironmentResponse(
             platformio=detect_platformio(),
             ports=list_serial_ports(),
+        )
+
+    @app.get("/api/build/job", response_model=BuildJobStatus)
+    def get_build_job() -> BuildJobStatus:
+        return runtime.build_jobs.status()
+
+    @app.post("/api/build/cancel", response_model=BuildJobStatus)
+    def cancel_build_job() -> BuildJobStatus:
+        return runtime.build_jobs.cancel()
+
+    @app.post("/api/build/start", response_model=BuildJobStatus)
+    def start_build_job(payload: StartBuildJobRequest | None = None) -> BuildJobStatus:
+        req = payload or StartBuildJobRequest()
+        preview = runtime.generate_firmware()
+        if not preview.valid and not req.force:
+            err_details = [
+                f"  - [{d.code}] {d.message}"
+                for d in preview.validation.diagnostics
+                if d.severity.value == "error"
+            ]
+            return runtime.build_jobs.fail_immediately(
+                action=req.action,
+                status="blocked",
+                stage=f"Bloqueado por {preview.validation.error_count} erro(s) de validação",
+                error_summary=(
+                    f"{'Upload' if req.action == 'upload' else 'Compilação'} bloqueado(a): "
+                    f"corrija os {preview.validation.error_count} erro(s) de hardware/blocos no painel Diagnósticos."
+                ),
+                build_dir=str(runtime.imported_pio_dir or runtime.current_build_dir()),
+                exit_code=2,
+                extra_lines=err_details,
+            )
+
+        if req.action == "upload" and runtime.serial_monitor.status().connected:
+            runtime.serial_monitor.disconnect()
+
+        return runtime.build_jobs.start(
+            codegen_result=preview.codegen,
+            build_dir=runtime.current_build_dir(),
+            action=req.action,
+            upload_port=req.port,
+            existing_project_dir=runtime.imported_pio_dir,
         )
 
     @app.post("/api/build/compile", response_model=BuildResult)

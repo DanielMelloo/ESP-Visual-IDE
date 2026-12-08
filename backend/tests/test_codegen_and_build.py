@@ -265,3 +265,26 @@ def test_onboard_led_blocks_respect_board_gpio_and_active_low_polarity(tmp_path:
     )
     assert "pinMode(PIN_LED_ONBOARD, OUTPUT);" in cpp_8266
     assert "digitalWrite(PIN_LED_ONBOARD, LOW);" in cpp_8266
+
+
+def test_async_build_job_reports_blocked_status_with_error_summary(tmp_path: Path) -> None:
+    app = create_app(
+        builtin_packages_dir=REPO_ROOT / "packages",
+        user_packages_dir=tmp_path / "user_pkgs",
+        frontend_dist_dir=tmp_path / "no_dist",
+        build_workspace_dir=tmp_path / "builds",
+    )
+    client = TestClient(app)
+
+    # Introduce validation error -> /api/build/start must immediately return 'blocked' with error details
+    client.put("/api/project/gpios/34", json={"mode": "digital_out"})
+    res = client.post("/api/build/start", json={"action": "compile", "force": False})
+    assert res.status_code == 200
+    job = res.json()
+    assert job["status"] == "blocked"
+    assert job["error_summary"] is not None
+    assert any("ERR_GPIO_INPUT_ONLY" in ln for ln in job["lines"])
+
+    polled = client.get("/api/build/job").json()
+    assert polled["status"] == "blocked"
+    assert polled["job_id"] == job["job_id"]
