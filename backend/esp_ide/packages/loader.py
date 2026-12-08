@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import zipfile
 from pathlib import Path
 
+from esp_ide.adapters.models import LibraryAdapterDefinition
+from esp_ide.adapters.registry import AdapterRegistry
 from esp_ide.components.models import ComponentDefinition
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
@@ -42,11 +45,13 @@ class PackageManager:
         user_dir: Path,
         hardware_registry: HardwareRegistry,
         component_registry: ComponentRegistry,
+        adapter_registry: AdapterRegistry | None = None,
     ) -> None:
         self.builtin_dir = builtin_dir
         self.user_dir = user_dir
         self.hardware_registry = hardware_registry
         self.component_registry = component_registry
+        self.adapter_registry = adapter_registry or AdapterRegistry()
         self._packages: dict[str, LoadedPackage] = {}
         self._load_errors: list[str] = []
 
@@ -63,6 +68,7 @@ class PackageManager:
     def reload_all(self) -> list[LoadedPackage]:
         self.hardware_registry.clear()
         self.component_registry.clear()
+        self.adapter_registry.clear()
         self._packages.clear()
         self._load_errors.clear()
 
@@ -96,6 +102,7 @@ class PackageManager:
         loaded_mcus: list[str] = []
         loaded_boards: list[str] = []
         loaded_components: list[str] = []
+        loaded_adapters: list[str] = []
         warnings: list[str] = []
 
         if trust_level == TrustLevel.UNTRUSTED:
@@ -126,6 +133,14 @@ class PackageManager:
             self.component_registry.register_component(comp, manifest.id)
             loaded_components.append(comp.id)
 
+        for rel_adapter in manifest.contents.adapters:
+            adapter_file = _safe_resolve_under(package_dir, rel_adapter)
+            adapter = LibraryAdapterDefinition.model_validate(
+                json.loads(adapter_file.read_text(encoding="utf-8"))
+            )
+            self.adapter_registry.register_adapter(adapter, manifest.id)
+            loaded_adapters.append(adapter.id)
+
         loaded = LoadedPackage(
             manifest=manifest,
             trust_level=trust_level,
@@ -133,6 +148,7 @@ class PackageManager:
             loaded_mcus=loaded_mcus,
             loaded_boards=loaded_boards,
             loaded_components=loaded_components,
+            loaded_adapters=loaded_adapters,
             warnings=warnings,
         )
         self._packages[manifest.id] = loaded
@@ -199,3 +215,18 @@ class PackageManager:
         finally:
             if staging.exists():
                 shutil.rmtree(staging)
+
+    def export_package_zip_bytes(self, package_id: str) -> bytes:
+        """Export any loaded package as a portable .zip archive for community sharing."""
+        pkg = self._packages.get(package_id)
+        if pkg is None:
+            raise PackageLoadError(f"Pacote '{package_id}' não encontrado.")
+        root = Path(pkg.source_path)
+        if not root.is_dir():
+            raise PackageLoadError(f"Diretório do pacote não encontrado: '{root}'.")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for item in sorted(root.rglob("*")):
+                if item.is_file():
+                    zf.write(item, arcname=str(item.relative_to(root)))
+        return buf.getvalue()

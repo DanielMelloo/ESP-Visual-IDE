@@ -48,7 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="brand">
           <Cpu size={18} className="brand-icon" />
           <span className="brand-title">ESP Visual IDE</span>
-          <span className="phase-pill">Fase 4</span>
+          <span className="phase-pill">v1.0</span>
         </div>
 
         <div className="divider-v" />

@@ -56,4 +56,5 @@ class LoadedPackage(BaseModel):
     loaded_mcus: list[str] = Field(default_factory=list)
     loaded_boards: list[str] = Field(default_factory=list)
     loaded_components: list[str] = Field(default_factory=list)
+    loaded_adapters: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0.0",
+  "id": "adafruit.dht-adapter",
+  "name": "Adaptador Sensor DHT22 / DHT11",
+  "library_name": "DHT sensor library",
+  "library_version": "1.4.6",
+  "platformio_lib_deps": [
+    "adafruit/DHT sensor library@^1.4.6",
+    "adafruit/Adafruit Unified Sensor@^1.1.14"
+  ],
+  "includes": ["<DHT.h>"],
+  "frameworks": ["arduino"],
+  "mcu_families": ["ESP32", "ESP32-S3", "ESP8266"],
+  "description": "Mapeia a biblioteca Adafruit DHT para blocos visuais de inicialização, leitura de temperatura (°C) e umidade relativa (%).",
+  "blocks": [
+    {
+      "type": "module.dht.begin",
+      "title": "DHT: Iniciar Sensor",
+      "description": "Inicializa o sensor DHT22/DHT11 no GPIO selecionado (executar no Setup).",
+      "isr_safe": false,
+      "required_gpio_capability": "digital_in",
+      "ports": [
+        { "id": "exec_in", "label": "Exec", "direction": "input", "kind": "exec", "multiple": true },
+        { "id": "gpio", "label": "GPIO DATA", "direction": "input", "kind": "gpio_ref", "multiple": false },
+        { "id": "exec_out", "label": "Próximo", "direction": "output", "kind": "exec", "multiple": false }
+      ],
+      "properties": [
+        { "key": "gpio", "label": "GPIO DATA", "kind": "gpio", "default": 4 },
+        {
+          "key": "sensor_type",
+          "label": "Modelo",
+          "kind": "select",
+          "default": "DHT22",
+          "options": [
+            { "value": "DHT22", "label": "DHT22 (AM2302)" },
+            { "value": "DHT11", "label": "DHT11" }
+          ]
+        }
+      ],
+      "global_decl_template": "DHT dht_{gpio}({pin}, {sensor_type});",
+      "cpp_stmt_template": "dht_{gpio}.begin();"
+    },
+    {
+      "type": "module.dht.read_temp",
+      "title": "DHT: Ler Temperatura (°C)",
+      "description": "Retorna a temperatura atual em graus Celsius (float).",
+      "isr_safe": false,
+      "required_gpio_capability": "digital_in",
+      "ports": [
+        { "id": "gpio", "label": "GPIO DATA", "direction": "input", "kind": "gpio_ref", "multiple": false },
+        { "id": "temp", "label": "Temp °C (float)", "direction": "output", "kind": "data", "data_type": "float", "multiple": true }
+      ],
+      "properties": [
+        { "key": "gpio", "label": "GPIO DATA", "kind": "gpio", "default": 4 },
+        { "key": "sensor_type", "label": "Modelo", "kind": "select", "default": "DHT22", "options": [
+          { "value": "DHT22", "label": "DHT22" },
+          { "value": "DHT11", "label": "DHT11" }
+        ]}
+      ],
+      "global_decl_template": "DHT dht_{gpio}({pin}, {sensor_type});",
+      "cpp_expr_template": "dht_{gpio}.readTemperature()"
+    },
+    {
+      "type": "module.dht.read_humidity",
+      "title": "DHT: Ler Umidade (%)",
+      "description": "Retorna a umidade relativa do ar em porcentagem (float).",
+      "isr_safe": false,
+      "required_gpio_capability": "digital_in",
+      "ports": [
+        { "id": "gpio", "label": "GPIO DATA", "direction": "input", "kind": "gpio_ref", "multiple": false },
+        { "id": "humidity", "label": "Umidade % (float)", "direction": "output", "kind": "data", "data_type": "float", "multiple": true }
+      ],
+      "properties": [
+        { "key": "gpio", "label": "GPIO DATA", "kind": "gpio", "default": 4 },
+        { "key": "sensor_type", "label": "Modelo", "kind": "select", "default": "DHT22", "options": [
+          { "value": "DHT22", "label": "DHT22" },
+          { "value": "DHT11", "label": "DHT11" }
+        ]}
+      ],
+      "global_decl_template": "DHT dht_{gpio}({pin}, {sensor_type});",
+      "cpp_expr_template": "dht_{gpio}.readHumidity()"
+    }
+  ],
+  "examples": [
+    "No Setup: DHT: Iniciar Sensor (GPIO4). No Loop: Imprimir na Serial ← DHT: Ler Temperatura (°C) + Delay 2000ms."
+  ],
+  "provenance": {
+    "source": "Adafruit DHT Sensor Library API Reference",
+    "source_url": "https://github.com/adafruit/DHT-sensor-library",
+    "version": "1.4.6",
+    "verification_status": "confirmed"
+  }
+}

@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Package, RefreshCw, ShieldAlert, ShieldCheck, Upload, X } from "lucide-react";
+import {
+  Cpu,
+  Download,
+  Package,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
 import { ideApi } from "../api/client";
 import type { BoardDefinition, LoadedPackage } from "../types/ide";
 
@@ -131,6 +140,7 @@ export const PackageManagerModal: React.FC<PackageManagerModalProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const zipInputRef = useRef<HTMLInputElement>(null);
+  const kicadInputRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     const res = await ideApi.listPackages();
@@ -176,6 +186,21 @@ export const PackageManagerModal: React.FC<PackageManagerModalProps> = ({
     }
   };
 
+  const handleImportKicad = async (file: File) => {
+    setErrMsg(null);
+    setStatusMsg(null);
+    try {
+      const pkg = await ideApi.importKicadSym(file);
+      setStatusMsg(
+        `Símbolos KiCad importados como '${pkg.manifest.name}' (${pkg.loaded_components.length} componente(s), status unverified/untrusted).`
+      );
+      await load();
+      await onPackagesChanged();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleReload = async () => {
     await ideApi.reloadPackages();
     await load();
@@ -212,7 +237,7 @@ export const PackageManagerModal: React.FC<PackageManagerModalProps> = ({
               onClick={() => zipInputRef.current?.click()}
             >
               <Upload size={14} />
-              <span>Enviar .ZIP</span>
+              <span>.ZIP</span>
             </button>
             <input
               ref={zipInputRef}
@@ -222,6 +247,25 @@ export const PackageManagerModal: React.FC<PackageManagerModalProps> = ({
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) void handleImportZip(f);
+                e.target.value = "";
+              }}
+            />
+            <button
+              className="btn-ghost"
+              onClick={() => kicadInputRef.current?.click()}
+              title="Importar símbolos KiCad (.kicad_sym) como componentes unverified"
+            >
+              <Cpu size={14} />
+              <span>KiCad .sym</span>
+            </button>
+            <input
+              ref={kicadInputRef}
+              type="file"
+              accept=".kicad_sym"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleImportKicad(f);
                 e.target.value = "";
               }}
             />
@@ -258,10 +302,23 @@ export const PackageManagerModal: React.FC<PackageManagerModalProps> = ({
                   </span>
                 </div>
                 <p className="card-note">{pkg.manifest.description}</p>
-                <div className="chip-row">
+                <div className="chip-row" style={{ alignItems: "center" }}>
                   <span className="chip">MCUs: {pkg.loaded_mcus.length}</span>
                   <span className="chip">Placas: {pkg.loaded_boards.length}</span>
                   <span className="chip">Componentes: {pkg.loaded_components.length}</span>
+                  <span className="chip accent">
+                    Adaptadores: {pkg.loaded_adapters?.length ?? 0}
+                  </span>
+                  <a
+                    className="btn-ghost small-btn"
+                    style={{ marginLeft: "auto", textDecoration: "none" }}
+                    href={`/api/packages/${encodeURIComponent(pkg.manifest.id)}/export-zip`}
+                    download={`${pkg.manifest.id}.zip`}
+                    title="Exportar pacote comunitário em .zip"
+                  >
+                    <Download size={12} />
+                    <span>Exportar .ZIP</span>
+                  </a>
                 </div>
                 {pkg.warnings.map((w, idx) => (
                   <p key={idx} className="pkg-warn">

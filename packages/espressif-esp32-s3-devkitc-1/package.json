@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.esp32-s3-devkitc-1",
+  "name": "Espressif ESP32-S3-DevKitC-1",
+  "version": "1.0.0",
+  "kind": "hardware",
+  "author": "ESP Visual IDE",
+  "description": "Pacote oficial com MCU ESP32-S3-WROOM-1 (Xtensa LX7 Dual-Core + USB OTG) e placa ESP32-S3-DevKitC-1.",
+  "compatibility": {
+    "ide_version": ">=0.1.0",
+    "frameworks": ["arduino", "espidf"],
+    "mcu_families": ["ESP32-S3"]
+  },
+  "contents": {
+    "mcus": ["mcus/esp32-s3-wroom-1.json"],
+    "boards": ["boards/esp32-s3-devkitc-1.json"],
+    "components": [],
+    "adapters": []
+  },
+  "provenance": {
+    "source": "Espressif ESP32-S3 Series Datasheet v1.5 & ESP32-S3-DevKitC-1 User Guide",
+    "source_url": "https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/hw-reference/esp32s3/user-guide-devkitc-1.html",
+    "version": "1.5",
+    "verification_status": "confirmed"
+  }
+}

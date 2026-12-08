@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.esp8266-esp12e",
+  "family": "ESP8266",
+  "model": "ESP8266EX (ESP-12E)",
+  "manufacturer": "Espressif Systems",
+  "architecture": "Tensilica L106 32-bit RISC",
+  "clock_mhz": 80,
+  "flash_mb": 4.0,
+  "sram_kb": 80,
+  "electrical_limits": {
+    "logic_voltage_v": 3.3,
+    "min_input_voltage_v": -0.3,
+    "max_input_voltage_v": 3.6,
+    "recommended_gpio_current_ma": 12.0,
+    "absolute_max_gpio_current_ma": 12.0,
+    "notes": "ESP8266 suporta no máximo 12 mA por GPIO e lógica 3.3V. Possui apenas 1 canal ADC de 10 bits (A0)."
+  },
+  "peripherals": {
+    "uart_count": 2,
+    "spi_count": 2,
+    "i2c_count": 1,
+    "pwm_channels": 8,
+    "adc_resolution_bits": 10,
+    "dac_channels": 0,
+    "touch_channels": 0,
+    "wifi": true,
+    "bluetooth": false
+  },
+  "gpios": [
+    { "gpio": 0,  "name": "GPIO0",  "aliases": ["D3", "FLASH"], "capabilities": ["digital_in", "digital_out", "pwm", "internal_pull_up", "interrupt"], "restrictions": ["strapping"], "notes": "LOW no boot entra em modo gravação (Flash)." },
+    { "gpio": 1,  "name": "GPIO1",  "aliases": ["TX", "D10"], "capabilities": ["digital_in", "digital_out", "uart", "internal_pull_up"], "restrictions": ["uart0_console"] },
+    { "gpio": 2,  "name": "GPIO2",  "aliases": ["D4", "TX1"], "capabilities": ["digital_in", "digital_out", "pwm", "uart", "internal_pull_up", "interrupt"], "restrictions": ["strapping"], "notes": "Deve ficar HIGH no boot; conectado ao LED azul onboard (ativo em LOW)." },
+    { "gpio": 3,  "name": "GPIO3",  "aliases": ["RX", "D9"], "capabilities": ["digital_in", "digital_out", "uart", "internal_pull_up"], "restrictions": ["uart0_console"] },
+    { "gpio": 4,  "name": "GPIO4",  "aliases": ["D2", "I2C_SDA"], "capabilities": ["digital_in", "digital_out", "pwm", "i2c", "internal_pull_up", "interrupt"], "restrictions": [], "default_function": "I2C SDA padrão" },
+    { "gpio": 5,  "name": "GPIO5",  "aliases": ["D1", "I2C_SCL"], "capabilities": ["digital_in", "digital_out", "pwm", "i2c", "internal_pull_up", "interrupt"], "restrictions": [], "default_function": "I2C SCL padrão" },
+    { "gpio": 6,  "name": "GPIO6",  "aliases": ["SD_CLK"], "capabilities": [], "restrictions": ["flash_reserved"] },
+    { "gpio": 7,  "name": "GPIO7",  "aliases": ["SD_D0"],  "capabilities": [], "restrictions": ["flash_reserved"] },
+    { "gpio": 8,  "name": "GPIO8",  "aliases": ["SD_D1"],  "capabilities": [], "restrictions": ["flash_reserved"] },
+    { "gpio": 9,  "name": "GPIO9",  "aliases": ["SD_D2"],  "capabilities": [], "restrictions": ["flash_reserved"] },
+    { "gpio": 10, "name": "GPIO10", "aliases": ["SD_D3"],  "capabilities": [], "restrictions": ["flash_reserved"] },
+    { "gpio": 11, "name": "GPIO11", "aliases": ["SD_CMD"], "capabilities": [], "restrictions": ["flash_reserved"] },
+    { "gpio": 12, "name": "GPIO12", "aliases": ["D6", "HMISO"], "capabilities": ["digital_in", "digital_out", "pwm", "spi", "internal_pull_up", "interrupt"], "restrictions": [] },
+    { "gpio": 13, "name": "GPIO13", "aliases": ["D7", "HMOSI"], "capabilities": ["digital_in", "digital_out", "pwm", "spi", "internal_pull_up", "interrupt"], "restrictions": [] },
+    { "gpio": 14, "name": "GPIO14", "aliases": ["D5", "HSCLK"], "capabilities": ["digital_in", "digital_out", "pwm", "spi", "internal_pull_up", "interrupt"], "restrictions": [] },
+    { "gpio": 15, "name": "GPIO15", "aliases": ["D8", "HCS"], "capabilities": ["digital_in", "digital_out", "pwm", "spi", "interrupt"], "restrictions": ["strapping"], "notes": "Deve ficar LOW no boot (pull-down de 10kΩ na placa)." },
+    { "gpio": 16, "name": "GPIO16", "aliases": ["D0", "WAKE"], "capabilities": ["digital_in", "digital_out", "internal_pull_down"], "restrictions": [], "notes": "Usado para acordar do Deep Sleep (RST). Não possui pull-up interno nem interrupção." },
+    { "gpio": 17, "name": "A0",     "aliases": ["ADC0", "TOUT"], "capabilities": ["adc1"], "restrictions": ["input_only", "no_internal_pull"], "adc_channel": "ADC0 (10-bit)", "notes": "Único pino analógico do ESP8266 (0–3.3V no NodeMCU via divisor interno)." }
+  ],
+  "provenance": {
+    "source": "Espressif ESP8266EX Datasheet v6.7",
+    "version": "6.7",
+    "verification_status": "confirmed"
+  }
+}

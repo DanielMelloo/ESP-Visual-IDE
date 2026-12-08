@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0.0",
+  "id": "nodemcu.esp8266-v2-30pin",
+  "manufacturer": "NodeMCU",
+  "model": "NodeMCU 1.0 (ESP-12E)",
+  "revision": "v2-amica",
+  "mcu_id": "espressif.esp8266-esp12e",
+  "pin_count": 30,
+  "description": "Placa clássica ESP8266 Wi-Fi com conversor CP2102, LED onboard ativo em LOW (GPIO2 / D4) e divisor resistivo para entrada analógica A0 até 3.3V.",
+  "pins": [
+    { "physical_pin": 1,  "side": "left",  "position": 1,  "label": "A0",  "kind": "gpio",  "gpio": 17, "notes": "ADC0 10-bit (0–3.3V via divisor onboard)" },
+    { "physical_pin": 2,  "side": "left",  "position": 2,  "label": "RSV", "kind": "nc",    "gpio": null },
+    { "physical_pin": 3,  "side": "left",  "position": 3,  "label": "RSV", "kind": "nc",    "gpio": null },
+    { "physical_pin": 4,  "side": "left",  "position": 4,  "label": "SD3", "kind": "gpio",  "gpio": 10, "notes": "Flash SPI (não recomendado)" },
+    { "physical_pin": 5,  "side": "left",  "position": 5,  "label": "SD2", "kind": "gpio",  "gpio": 9,  "notes": "Flash SPI (não recomendado)" },
+    { "physical_pin": 6,  "side": "left",  "position": 6,  "label": "SD1", "kind": "gpio",  "gpio": 8,  "notes": "Flash SPI reservado" },
+    { "physical_pin": 7,  "side": "left",  "position": 7,  "label": "CMD", "kind": "gpio",  "gpio": 11, "notes": "Flash SPI reservado" },
+    { "physical_pin": 8,  "side": "left",  "position": 8,  "label": "SD0", "kind": "gpio",  "gpio": 7,  "notes": "Flash SPI reservado" },
+    { "physical_pin": 9,  "side": "left",  "position": 9,  "label": "CLK", "kind": "gpio",  "gpio": 6,  "notes": "Flash SPI reservado" },
+    { "physical_pin": 10, "side": "left",  "position": 10, "label": "GND", "kind": "gnd",   "gpio": null },
+    { "physical_pin": 11, "side": "left",  "position": 11, "label": "3V3", "kind": "power", "gpio": null, "voltage_v": 3.3 },
+    { "physical_pin": 12, "side": "left",  "position": 12, "label": "EN",  "kind": "en",    "gpio": null },
+    { "physical_pin": 13, "side": "left",  "position": 13, "label": "RST", "kind": "en",    "gpio": null },
+    { "physical_pin": 14, "side": "left",  "position": 14, "label": "GND", "kind": "gnd",   "gpio": null },
+    { "physical_pin": 15, "side": "left",  "position": 15, "label": "VIN", "kind": "power", "gpio": null, "voltage_v": 5.0 },
+
+    { "physical_pin": 16, "side": "right", "position": 1,  "label": "D0",  "kind": "gpio",  "gpio": 16 },
+    { "physical_pin": 17, "side": "right", "position": 2,  "label": "D1",  "kind": "gpio",  "gpio": 5 },
+    { "physical_pin": 18, "side": "right", "position": 3,  "label": "D2",  "kind": "gpio",  "gpio": 4 },
+    { "physical_pin": 19, "side": "right", "position": 4,  "label": "D3",  "kind": "gpio",  "gpio": 0 },
+    { "physical_pin": 20, "side": "right", "position": 5,  "label": "D4",  "kind": "gpio",  "gpio": 2 },
+    { "physical_pin": 21, "side": "right", "position": 6,  "label": "3V3", "kind": "power", "gpio": null, "voltage_v": 3.3 },
+    { "physical_pin": 22, "side": "right", "position": 7,  "label": "GND", "kind": "gnd",   "gpio": null },
+    { "physical_pin": 23, "side": "right", "position": 8,  "label": "D5",  "kind": "gpio",  "gpio": 14 },
+    { "physical_pin": 24, "side": "right", "position": 9,  "label": "D6",  "kind": "gpio",  "gpio": 12 },
+    { "physical_pin": 25, "side": "right", "position": 10, "label": "D7",  "kind": "gpio",  "gpio": 13 },
+    { "physical_pin": 26, "side": "right", "position": 11, "label": "D8",  "kind": "gpio",  "gpio": 15 },
+    { "physical_pin": 27, "side": "right", "position": 12, "label": "RX",  "kind": "gpio",  "gpio": 3 },
+    { "physical_pin": 28, "side": "right", "position": 13, "label": "TX",  "kind": "gpio",  "gpio": 1 },
+    { "physical_pin": 29, "side": "right", "position": 14, "label": "GND", "kind": "gnd",   "gpio": null },
+    { "physical_pin": 30, "side": "right", "position": 15, "label": "3V3", "kind": "power", "gpio": null, "voltage_v": 3.3 }
+  ],
+  "onboard_components": [
+    {
+      "id": "nodemcu_led",
+      "name": "LED Azul Onboard (D4 / GPIO2)",
+      "kind": "led",
+      "gpio": 2,
+      "active_low": true,
+      "notes": "Acende em nível LOW (ativo baixo) no módulo ESP-12E."
+    }
+  ],
+  "reserved_gpios": [6, 7, 8, 9, 10, 11],
+  "power_circuit": {
+    "usb_voltage_v": 5.0,
+    "vin_min_v": 5.0,
+    "vin_max_v": 10.0,
+    "regulator": "AMS1117-3.3 (LDO)",
+    "logic_voltage_v": 3.3,
+    "max_3v3_output_ma": 500
+  },
+  "frameworks": [
+    {
+      "framework": "arduino",
+      "platformio_platform": "espressif8266",
+      "platformio_board": "nodemcuv2",
+      "supported": true
+    }
+  ],
+  "pinout_notes": [
+    "Os pinos SD0–SD3/CLK/CMD (GPIO6–11) são ligados à Flash SPI interna e não devem ser usados.",
+    "D1 (GPIO5) e D2 (GPIO4) são os pinos mais seguros e padrão I2C."
+  ],
+  "provenance": {
+    "source": "NodeMCU v1.0 ESP-12E Hardware Reference",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

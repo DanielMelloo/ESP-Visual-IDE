@@ -66,6 +66,19 @@ export const ideApi = {
     }
     return (await res.json()) as LoadedPackage;
   },
+  importKicadSym: async (file: File): Promise<LoadedPackage> => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/importers/kicad-sym", {
+      method: "POST",
+      body: form,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body?.detail || `Erro HTTP ${res.status}`);
+    }
+    return (await res.json()) as LoadedPackage;
+  },
   newProject: (payload: {
     name: string;
     description: string;

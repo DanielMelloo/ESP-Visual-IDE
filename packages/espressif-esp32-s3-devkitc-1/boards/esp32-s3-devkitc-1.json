@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.esp32-s3-devkitc-1",
+  "manufacturer": "Espressif",
+  "model": "ESP32-S3-DevKitC-1",
+  "revision": "v1.1",
+  "mcu_id": "espressif.esp32-s3-wroom-1",
+  "pin_count": 32,
+  "description": "Placa oficial Espressif baseada no ESP32-S3-WROOM-1 com USB OTG nativo, UART USB dedicado, LED RGB WS2812 onboard no GPIO48 e 10 canais ADC1.",
+  "pins": [
+    { "physical_pin": 1,  "side": "left",  "position": 1,  "label": "3V3",  "kind": "power", "gpio": null, "voltage_v": 3.3 },
+    { "physical_pin": 2,  "side": "left",  "position": 2,  "label": "RST",  "kind": "en",    "gpio": null },
+    { "physical_pin": 3,  "side": "left",  "position": 3,  "label": "IO4",  "kind": "gpio",  "gpio": 4 },
+    { "physical_pin": 4,  "side": "left",  "position": 4,  "label": "IO5",  "kind": "gpio",  "gpio": 5 },
+    { "physical_pin": 5,  "side": "left",  "position": 5,  "label": "IO6",  "kind": "gpio",  "gpio": 6 },
+    { "physical_pin": 6,  "side": "left",  "position": 6,  "label": "IO7",  "kind": "gpio",  "gpio": 7 },
+    { "physical_pin": 7,  "side": "left",  "position": 7,  "label": "IO15", "kind": "gpio",  "gpio": 15 },
+    { "physical_pin": 8,  "side": "left",  "position": 8,  "label": "IO16", "kind": "gpio",  "gpio": 16 },
+    { "physical_pin": 9,  "side": "left",  "position": 9,  "label": "IO17", "kind": "gpio",  "gpio": 17 },
+    { "physical_pin": 10, "side": "left",  "position": 10, "label": "IO18", "kind": "gpio",  "gpio": 18 },
+    { "physical_pin": 11, "side": "left",  "position": 11, "label": "IO8",  "kind": "gpio",  "gpio": 8 },
+    { "physical_pin": 12, "side": "left",  "position": 12, "label": "IO3",  "kind": "gpio",  "gpio": 3 },
+    { "physical_pin": 13, "side": "left",  "position": 13, "label": "IO9",  "kind": "gpio",  "gpio": 9 },
+    { "physical_pin": 14, "side": "left",  "position": 14, "label": "IO10", "kind": "gpio",  "gpio": 10 },
+    { "physical_pin": 15, "side": "left",  "position": 15, "label": "5V",   "kind": "power", "gpio": null, "voltage_v": 5.0 },
+    { "physical_pin": 16, "side": "left",  "position": 16, "label": "GND",  "kind": "gnd",   "gpio": null },
+
+    { "physical_pin": 17, "side": "right", "position": 1,  "label": "GND",  "kind": "gnd",   "gpio": null },
+    { "physical_pin": 18, "side": "right", "position": 2,  "label": "TX",   "kind": "gpio",  "gpio": 43 },
+    { "physical_pin": 19, "side": "right", "position": 3,  "label": "RX",   "kind": "gpio",  "gpio": 44 },
+    { "physical_pin": 20, "side": "right", "position": 4,  "label": "IO1",  "kind": "gpio",  "gpio": 1 },
+    { "physical_pin": 21, "side": "right", "position": 5,  "label": "IO2",  "kind": "gpio",  "gpio": 2 },
+    { "physical_pin": 22, "side": "right", "position": 6,  "label": "IO42", "kind": "gpio",  "gpio": 42 },
+    { "physical_pin": 23, "side": "right", "position": 7,  "label": "IO41", "kind": "gpio",  "gpio": 41 },
+    { "physical_pin": 24, "side": "right", "position": 8,  "label": "IO40", "kind": "gpio",  "gpio": 40 },
+    { "physical_pin": 25, "side": "right", "position": 9,  "label": "IO39", "kind": "gpio",  "gpio": 39 },
+    { "physical_pin": 26, "side": "right", "position": 10, "label": "IO38", "kind": "gpio",  "gpio": 38 },
+    { "physical_pin": 27, "side": "right", "position": 11, "label": "IO48", "kind": "gpio",  "gpio": 48 },
+    { "physical_pin": 28, "side": "right", "position": 12, "label": "IO45", "kind": "gpio",  "gpio": 45 },
+    { "physical_pin": 29, "side": "right", "position": 13, "label": "IO0",  "kind": "gpio",  "gpio": 0 },
+    { "physical_pin": 30, "side": "right", "position": 14, "label": "IO21", "kind": "gpio",  "gpio": 21 },
+    { "physical_pin": 31, "side": "right", "position": 15, "label": "IO19", "kind": "gpio",  "gpio": 19 },
+    { "physical_pin": 32, "side": "right", "position": 16, "label": "IO20", "kind": "gpio",  "gpio": 20 }
+  ],
+  "onboard_components": [
+    {
+      "id": "rgb_led",
+      "name": "LED RGB WS2812 Onboard",
+      "kind": "led",
+      "gpio": 48,
+      "active_low": false,
+      "notes": "LED endereçável WS2812 ligado ao GPIO48 (revisões antigas podem usar GPIO38)."
+    }
+  ],
+  "reserved_gpios": [26, 27, 28, 29, 30, 31, 32],
+  "power_circuit": {
+    "usb_voltage_v": 5.0,
+    "vin_min_v": 5.0,
+    "vin_max_v": 5.5,
+    "regulator": "SGM2212-3.3 / AMS1117-3.3",
+    "logic_voltage_v": 3.3,
+    "max_3v3_output_ma": 500
+  },
+  "frameworks": [
+    {
+      "framework": "arduino",
+      "platformio_platform": "espressif32",
+      "platformio_board": "esp32-s3-devkitc-1",
+      "supported": true
+    },
+    {
+      "framework": "espidf",
+      "platformio_platform": "espressif32",
+      "platformio_board": "esp32-s3-devkitc-1",
+      "supported": true
+    }
+  ],
+  "pinout_notes": [
+    "ESP32-S3 não possui conversor DAC interno.",
+    "GPIO19 e GPIO20 são utilizados pela porta USB OTG nativa."
+  ],
+  "provenance": {
+    "source": "Espressif ESP32-S3-DevKitC-1 Official Pin Layout",
+    "version": "1.1",
+    "verification_status": "confirmed"
+  }
+}

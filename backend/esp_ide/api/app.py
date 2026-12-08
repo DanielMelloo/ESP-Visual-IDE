@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from esp_ide import __version__
-from esp_ide.blocks.catalog import DEFAULT_BLOCK_CATALOG
+from esp_ide.adapters.registry import AdapterRegistry
 from esp_ide.blocks.models import (
     BlockDefinition,
     BlockNode,
@@ -40,6 +40,7 @@ from esp_ide.codegen.ir_builder import build_program_ir
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.hardware.registry import HardwareRegistry
+from esp_ide.importers.kicad_sym import KiCadImportError, import_kicad_sym_as_package
 from esp_ide.packages.loader import PackageLoadError, PackageManager
 from esp_ide.packages.models import LoadedPackage
 from esp_ide.project.models import (
@@ -207,11 +208,13 @@ class IdeRuntime:
     ) -> None:
         self.hardware_registry = HardwareRegistry()
         self.component_registry = ComponentRegistry()
+        self.adapter_registry = AdapterRegistry()
         self.package_manager = PackageManager(
             builtin_dir=builtin_packages_dir,
             user_dir=user_packages_dir,
             hardware_registry=self.hardware_registry,
             component_registry=self.component_registry,
+            adapter_registry=self.adapter_registry,
         )
         self.package_manager.reload_all()
         self.build_workspace_dir = build_workspace_dir
@@ -221,7 +224,13 @@ class IdeRuntime:
 
     def generate_firmware(self) -> CodegenPreviewResponse:
         snap = self.snapshot()
-        ir = build_program_ir(self.project, snap.board, snap.mcu, self.component_registry)
+        ir = build_program_ir(
+            self.project,
+            snap.board,
+            snap.mcu,
+            component_registry=self.component_registry,
+            adapter_registry=self.adapter_registry,
+        )
         codegen = generate_cpp_project(ir)
         return CodegenPreviewResponse(
             valid=snap.validation.valid,
@@ -560,7 +569,11 @@ class IdeRuntime:
             else self.hardware_registry.get_mcu(self.project.board.mcu_id)
         )
         validation = validate_project(
-            self.project, board, mcu, component_registry=self.component_registry
+            self.project,
+            board,
+            mcu,
+            component_registry=self.component_registry,
+            block_catalog=self.adapter_registry.build_block_catalog(),
         )
         tree = build_project_tree(self.project, board, mcu, validation.diagnostics)
         return WorkspaceSnapshot(
@@ -646,6 +659,34 @@ def create_app(
     def list_components() -> list[dict[str, Any]]:
         return [c.model_dump(mode="json") for c in runtime.component_registry.list_components()]
 
+    @app.get("/api/adapters")
+    def list_adapters() -> list[dict[str, Any]]:
+        return [a.model_dump(mode="json") for a in runtime.adapter_registry.list_adapters()]
+
+    @app.get("/api/packages/{package_id}/export-zip")
+    def export_package_zip(package_id: str) -> Response:
+        try:
+            data = runtime.package_manager.export_package_zip_bytes(package_id)
+        except PackageLoadError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(
+            content=data,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{package_id}.zip"'},
+        )
+
+    @app.post("/api/importers/kicad-sym", response_model=LoadedPackage)
+    async def import_kicad_symbol_file(file: UploadFile = File(...)) -> LoadedPackage:
+        filename = file.filename or "imported.kicad_sym"
+        raw_bytes = await file.read()
+        try:
+            text = raw_bytes.decode("utf-8", errors="replace")
+            return import_kicad_sym_as_package(text, filename, runtime.package_manager)
+        except KiCadImportError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except PackageLoadError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @app.get("/api/packages")
     def list_packages() -> dict[str, Any]:
         return {
@@ -714,7 +755,7 @@ def create_app(
 
     @app.get("/api/blocks/catalog", response_model=list[BlockDefinition])
     def list_block_catalog() -> list[BlockDefinition]:
-        return DEFAULT_BLOCK_CATALOG.list_blocks()
+        return runtime.adapter_registry.build_block_catalog().list_blocks()
 
     @app.put("/api/project/graphs/{graph_id}", response_model=WorkspaceSnapshot)
     def update_graph(graph_id: str, payload: UpdateGraphRequest) -> WorkspaceSnapshot:

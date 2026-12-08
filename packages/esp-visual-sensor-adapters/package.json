@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "id": "esp-visual.sensor-wifi-adapters",
+  "name": "Adaptadores Oficiais — DHT22 & Wi-Fi",
+  "version": "1.0.0",
+  "kind": "library_adapter",
+  "author": "ESP Visual IDE",
+  "description": "Adaptadores de bibliotecas C++ que adicionam blocos visuais na categoria Módulos para sensores DHT22 e conectividade Wi-Fi.",
+  "compatibility": {
+    "ide_version": ">=0.1.0",
+    "frameworks": ["arduino"],
+    "mcu_families": ["ESP32", "ESP32-S3", "ESP8266"]
+  },
+  "contents": {
+    "mcus": [],
+    "boards": [],
+    "components": [],
+    "adapters": [
+      "adapters/dht22-adapter.json",
+      "adapters/wifi-esp32-adapter.json"
+    ]
+  },
+  "provenance": {
+    "source": "ESP Visual IDE Official Adapters v1.0",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

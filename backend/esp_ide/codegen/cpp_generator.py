@@ -25,6 +25,8 @@ from esp_ide.codegen.ir import (
     PinModeStmt,
     ProgramIR,
     PwmWriteStmt,
+    RawCppExpr,
+    RawCppStmt,
     RepeatStmt,
     SerialBeginStmt,
     SerialPrintStmt,
@@ -84,6 +86,8 @@ def _emit_expr(expr: ExprIR) -> str:
         return "millis()"
     if isinstance(expr, LoopIndexExpr):
         return expr.var_name
+    if isinstance(expr, RawCppExpr):
+        return expr.code
     if isinstance(expr, UnaryExpr):
         return f"({expr.operator}{_emit_expr(expr.operand)})"
     if isinstance(expr, BinaryExpr):
@@ -116,6 +120,10 @@ def _emit_statements(
 
         if isinstance(stmt, CommentStmt):
             emitter.line(f"{pad}// {stmt.text}", tag)
+
+        elif isinstance(stmt, RawCppStmt):
+            for subline in stmt.code.splitlines():
+                emitter.line(f"{pad}{subline}", tag)
 
         elif isinstance(stmt, PinModeStmt):
             pin = _pin_ref(stmt.gpio, stmt.pin_symbol)
@@ -229,6 +237,12 @@ def _emit_main_cpp(ir: ProgramIR) -> GeneratedFile:
     em.line("// <<< USER_CODE_BEGIN:includes >>>")
     em.line("// <<< USER_CODE_END:includes >>>")
     em.line()
+
+    if ir.global_declarations:
+        em.line("// Instâncias de bibliotecas / módulos")
+        for decl in ir.global_declarations:
+            em.line(decl)
+        em.line()
 
     if ir.variables:
         em.line("// Variáveis do projeto")

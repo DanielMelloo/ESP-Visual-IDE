@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 
+from esp_ide.adapters.registry import AdapterRegistry
 from esp_ide.blocks.models import BlockNode, DataType, GraphEdge, PortKind
 from esp_ide.codegen.ir import (
     BinaryExpr,
@@ -22,6 +24,8 @@ from esp_ide.codegen.ir import (
     PinModeStmt,
     ProgramIR,
     PwmWriteStmt,
+    RawCppExpr,
+    RawCppStmt,
     RepeatStmt,
     SerialBeginStmt,
     SerialPrintStmt,
@@ -79,11 +83,19 @@ class _GraphLowerer:
         project: ProjectModel,
         pin_symbols: dict[int, str],
         warnings: list[str],
+        adapter_registry: AdapterRegistry | None = None,
+        extra_includes: list[str] | None = None,
+        extra_lib_deps: list[str] | None = None,
+        extra_globals: list[str] | None = None,
     ) -> None:
         self.graph = graph
         self.project = project
         self.pin_symbols = pin_symbols
         self.warnings = warnings
+        self.adapter_registry = adapter_registry
+        self.extra_includes = extra_includes if extra_includes is not None else []
+        self.extra_lib_deps = extra_lib_deps if extra_lib_deps is not None else []
+        self.extra_globals = extra_globals if extra_globals is not None else []
         self.nodes_by_id: dict[str, BlockNode] = {n.id: n for n in graph.nodes}
         self.incoming: dict[tuple[str, str], list[GraphEdge]] = {}
         self.outgoing_exec: dict[tuple[str, str], str] = {}
@@ -351,9 +363,47 @@ class _GraphLowerer:
                 current_id = self.outgoing_exec.get((node.id, "exec_done"))
 
             else:
+                # Check if this block comes from a registered LibraryAdapterDefinition
+                binding = (
+                    self.adapter_registry.get_block_binding(node.type)
+                    if self.adapter_registry is not None
+                    else None
+                )
+                if binding is not None:
+                    adapter, blk_spec = binding
+                    self._record_adapter_assets(adapter, blk_spec, node)
+                    if blk_spec.cpp_stmt_template:
+                        code = self._render_adapter_template(blk_spec.cpp_stmt_template, node)
+                        stmts.append(RawCppStmt(code=code, source=src))
                 current_id = self.outgoing_exec.get((node.id, "exec_out"))
 
         return stmts
+
+    def _record_adapter_assets(self, adapter, blk_spec, node: BlockNode) -> None:
+        for inc in adapter.includes:
+            if inc not in self.extra_includes:
+                self.extra_includes.append(inc)
+        for dep in adapter.platformio_lib_deps:
+            if dep not in self.extra_lib_deps:
+                self.extra_lib_deps.append(dep)
+        if blk_spec.global_decl_template:
+            decl = self._render_adapter_template(blk_spec.global_decl_template, node)
+            if decl not in self.extra_globals:
+                self.extra_globals.append(decl)
+
+    def _render_adapter_template(self, template: str, node: BlockNode) -> str:
+        gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+        ctx: dict[str, object] = {
+            "gpio": gpio if gpio is not None else 0,
+            "pin": self.pin_symbols.get(gpio, str(gpio)) if gpio is not None else "0",
+        }
+        for key, val in node.properties.items():
+            ctx[key] = val
+            ctx[f"{key}_str"] = json.dumps(str(val), ensure_ascii=False)
+        try:
+            return template.format(**ctx)
+        except Exception:  # noqa: BLE001
+            return template
 
     def _resolve_input_expr(
         self,
@@ -499,6 +549,15 @@ class _GraphLowerer:
             idx_var = self.repeat_index_vars.get(node.id, "_i_1")
             return LoopIndexExpr(var_name=idx_var, source=src)
 
+        if self.adapter_registry is not None:
+            binding = self.adapter_registry.get_block_binding(node.type)
+            if binding is not None:
+                adapter, blk_spec = binding
+                self._record_adapter_assets(adapter, blk_spec, node)
+                if blk_spec.cpp_expr_template:
+                    code = self._render_adapter_template(blk_spec.cpp_expr_template, node)
+                    return RawCppExpr(code=code, source=src)
+
         return None
 
 
@@ -507,6 +566,7 @@ def build_program_ir(
     board: BoardDefinition | None,
     mcu: McuDefinition | None,
     component_registry: ComponentRegistry | None = None,
+    adapter_registry: AdapterRegistry | None = None,
 ) -> ProgramIR:
     """Compile a structured ProjectModel into canvas-independent ProgramIR."""
     warnings: list[str] = []
@@ -555,8 +615,21 @@ def build_program_ir(
         for v in project.variables
     ]
 
+    extra_includes: list[str] = ["<Arduino.h>"]
+    extra_lib_deps: list[str] = []
+    extra_globals: list[str] = []
+
     # Lower Setup & Loop graphs
-    setup_lowerer = _GraphLowerer(project.graphs.setup, project, pin_symbols, warnings)
+    setup_lowerer = _GraphLowerer(
+        project.graphs.setup,
+        project,
+        pin_symbols,
+        warnings,
+        adapter_registry=adapter_registry,
+        extra_includes=extra_includes,
+        extra_lib_deps=extra_lib_deps,
+        extra_globals=extra_globals,
+    )
     explicit_setup_stmts = setup_lowerer.lower_from_entry()
 
     # Auto-emit pinMode + initial digitalWrite for configured project GPIOs not explicitly configured in Setup
@@ -593,7 +666,16 @@ def build_program_ir(
 
     setup_body = [*auto_setup_stmts, *explicit_setup_stmts]
 
-    loop_lowerer = _GraphLowerer(project.graphs.loop, project, pin_symbols, warnings)
+    loop_lowerer = _GraphLowerer(
+        project.graphs.loop,
+        project,
+        pin_symbols,
+        warnings,
+        adapter_registry=adapter_registry,
+        extra_includes=extra_includes,
+        extra_lib_deps=extra_lib_deps,
+        extra_globals=extra_globals,
+    )
     loop_body = loop_lowerer.lower_from_entry()
 
     # Lower custom graphs (events, interrupts, timers, functions)
@@ -604,7 +686,16 @@ def build_program_ir(
         *project.graphs.timers,
         *project.graphs.interrupts,
     ]:
-        lowerer = _GraphLowerer(extra, project, pin_symbols, warnings)
+        lowerer = _GraphLowerer(
+            extra,
+            project,
+            pin_symbols,
+            warnings,
+            adapter_registry=adapter_registry,
+            extra_includes=extra_includes,
+            extra_lib_deps=extra_lib_deps,
+            extra_globals=extra_globals,
+        )
         c_name = _sanitize_identifier(extra.name, prefix=extra.kind)
         functions.append(
             FunctionIR(
@@ -617,7 +708,7 @@ def build_program_ir(
             )
         )
 
-    lib_deps: list[str] = []
+    lib_deps: list[str] = list(extra_lib_deps)
     if component_registry is not None:
         for inst in project.components:
             cdef = component_registry.get_component(inst.component_id)
@@ -636,6 +727,8 @@ def build_program_ir(
         platformio_platform=pio_platform,
         platformio_board=pio_board,
         lib_deps=lib_deps,
+        includes=extra_includes,
+        global_declarations=extra_globals,
         pin_constants=pin_constants,
         variables=variables,
         functions=functions,

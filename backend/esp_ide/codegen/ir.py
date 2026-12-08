@@ -70,6 +70,14 @@ class LoopIndexExpr(BaseModel):
     source: SourceRef | None = None
 
 
+class RawCppExpr(BaseModel):
+    """Adapter-emitted typed C++ expression (from LibraryAdapterDefinition)."""
+
+    kind: Literal["raw_cpp_expr"] = "raw_cpp_expr"
+    code: str
+    source: SourceRef | None = None
+
+
 ExprIR = Annotated[
     Union[
         LiteralExpr,
@@ -79,6 +87,7 @@ ExprIR = Annotated[
         BinaryExpr,
         UnaryExpr,
         LoopIndexExpr,
+        RawCppExpr,
     ],
     Field(discriminator="kind"),
 ]
@@ -169,6 +178,14 @@ class CommentStmt(BaseModel):
     source: SourceRef | None = None
 
 
+class RawCppStmt(BaseModel):
+    """Adapter-emitted C++ statement (from LibraryAdapterDefinition)."""
+
+    kind: Literal["raw_cpp_stmt"] = "raw_cpp_stmt"
+    code: str
+    source: SourceRef | None = None
+
+
 StmtIR = Annotated[
     Union[
         PinModeStmt,
@@ -182,6 +199,7 @@ StmtIR = Annotated[
         IfElseStmt,
         RepeatStmt,
         CommentStmt,
+        RawCppStmt,
     ],
     Field(discriminator="kind"),
 ]
@@ -236,6 +254,7 @@ class ProgramIR(BaseModel):
     platformio_board: str = "esp32doit-devkit-v1"
     lib_deps: list[str] = Field(default_factory=list)
     includes: list[str] = Field(default_factory=lambda: ["<Arduino.h>"])
+    global_declarations: list[str] = Field(default_factory=list)
     pin_constants: list[PinConstantIR] = Field(default_factory=list)
     variables: list[VariableDeclIR] = Field(default_factory=list)
     functions: list[FunctionIR] = Field(default_factory=list)

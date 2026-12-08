@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from esp_ide.blocks.catalog import BlockCatalog, DEFAULT_BLOCK_CATALOG
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.core.provenance import VerificationStatus
 from esp_ide.hardware.models import (
@@ -42,6 +43,7 @@ def validate_project(
     board: BoardDefinition | None,
     mcu: McuDefinition | None,
     component_registry: ComponentRegistry | None = None,
+    block_catalog: BlockCatalog = DEFAULT_BLOCK_CATALOG,
 ) -> ValidationReport:
     """Validate project hardware references and all configured GPIOs against MCU & Board specs."""
     diagnostics: list[Diagnostic] = []
@@ -378,7 +380,7 @@ def validate_project(
             )
 
     # 10. Validate all visual logic graphs (connections, types, cycles, variables, GPIO capabilities)
-    diagnostics.extend(validate_graphs(project, board, mcu))
+    diagnostics.extend(validate_graphs(project, board, mcu, catalog=block_catalog))
 
     # 11. Validate electrical schematic, components, polarity, voltage/current limits
     diagnostics.extend(

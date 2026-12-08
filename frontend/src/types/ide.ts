@@ -400,6 +400,7 @@ export interface LoadedPackage {
   loaded_mcus: string[];
   loaded_boards: string[];
   loaded_components: string[];
+  loaded_adapters?: string[];
   warnings: string[];
 }
 

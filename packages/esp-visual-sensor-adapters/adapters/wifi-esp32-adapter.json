@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.wifi-adapter",
+  "name": "Adaptador Wi-Fi Station (ESP32)",
+  "library_name": "WiFi (Arduino-ESP32 Core)",
+  "library_version": "2.0.0",
+  "platformio_lib_deps": [],
+  "includes": ["<WiFi.h>"],
+  "frameworks": ["arduino"],
+  "mcu_families": ["ESP32", "ESP32-S3"],
+  "description": "Blocos visuais para conectar a uma rede Wi-Fi (modo Station), verificar status de conexão e obter o endereço IP local.",
+  "blocks": [
+    {
+      "type": "module.wifi.connect",
+      "title": "Wi-Fi: Conectar (STA)",
+      "description": "Inicia conexão Wi-Fi com SSID e senha configurados (WiFi.begin).",
+      "isr_safe": false,
+      "ports": [
+        { "id": "exec_in", "label": "Exec", "direction": "input", "kind": "exec", "multiple": true },
+        { "id": "exec_out", "label": "Próximo", "direction": "output", "kind": "exec", "multiple": false }
+      ],
+      "properties": [
+        { "key": "ssid", "label": "SSID da Rede", "kind": "string", "default": "MinhaRedeWiFi", "required": true },
+        { "key": "password", "label": "Senha", "kind": "string", "default": "senha1234", "required": true }
+      ],
+      "cpp_stmt_template": "WiFi.mode(WIFI_STA);\nWiFi.begin({ssid_str}, {password_str});"
+    },
+    {
+      "type": "module.wifi.is_connected",
+      "title": "Wi-Fi: Está Conectado?",
+      "description": "Retorna true se o dispositivo estiver conectado à rede Wi-Fi.",
+      "isr_safe": false,
+      "ports": [
+        { "id": "connected", "label": "Conectado (bool)", "direction": "output", "kind": "data", "data_type": "bool", "multiple": true }
+      ],
+      "properties": [],
+      "cpp_expr_template": "(WiFi.status() == WL_CONNECTED)"
+    },
+    {
+      "type": "module.wifi.local_ip",
+      "title": "Wi-Fi: IP Local",
+      "description": "Retorna o endereço IPv4 atribuído pela rede como String.",
+      "isr_safe": false,
+      "ports": [
+        { "id": "ip", "label": "IP (string)", "direction": "output", "kind": "data", "data_type": "string", "multiple": true }
+      ],
+      "properties": [],
+      "cpp_expr_template": "WiFi.localIP().toString()"
+    }
+  ],
+  "examples": [
+    "No Setup: Wi-Fi: Conectar (STA) após Iniciar Serial. Lembre-se de ativar 'Wi-Fi: ON' na barra superior para validar conflitos de ADC2."
+  ],
+  "provenance": {
+    "source": "Arduino-ESP32 WiFi Library Documentation",
+    "source_url": "https://docs.espressif.com/projects/arduino-esp32/en/latest/api/wifi.html",
+    "version": "2.0",
+    "verification_status": "confirmed"
+  }
+}

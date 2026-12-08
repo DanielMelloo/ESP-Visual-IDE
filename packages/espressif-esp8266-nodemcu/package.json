@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.esp8266-nodemcu-v2",
+  "name": "NodeMCU 1.0 (ESP8266 ESP-12E)",
+  "version": "1.0.0",
+  "kind": "hardware",
+  "author": "ESP Visual IDE",
+  "description": "Pacote oficial para a família ESP8266 (MCU ESP-12E e placa NodeMCU v2 Amica 30 pinos).",
+  "compatibility": {
+    "ide_version": ">=0.1.0",
+    "frameworks": ["arduino"],
+    "mcu_families": ["ESP8266"]
+  },
+  "contents": {
+    "mcus": ["mcus/esp8266-esp12e.json"],
+    "boards": ["boards/nodemcu-esp8266-v2.json"],
+    "components": [],
+    "adapters": []
+  },
+  "provenance": {
+    "source": "Espressif ESP8266EX Datasheet v6.7 & NodeMCU v1.0 Schematic",
+    "version": "6.7",
+    "verification_status": "confirmed"
+  }
+}

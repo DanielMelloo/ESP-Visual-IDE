@@ -470,11 +470,11 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
                 y={boardY + 124}
                 textAnchor="middle"
                 fill="#94a3b8"
-                fontSize="10"
+                fontSize="9.5"
                 fontFamily="ui-monospace, monospace"
                 style={{ pointerEvents: "none" }}
               >
-                ESP-WROOM-32
+                {(mcu?.model ?? "MCU").slice(0, 22)}
               </text>
               <text
                 x={boardX + boardW / 2}
@@ -485,7 +485,9 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
                 fontFamily="ui-monospace, monospace"
                 style={{ pointerEvents: "none" }}
               >
-                3.3V Logic · 240 MHz · 4MB
+                {mcu
+                  ? `${mcu.electrical_limits.logic_voltage_v}V · ${mcu.clock_mhz} MHz · ${mcu.flash_mb}MB`
+                  : "3.3V Logic"}
               </text>
 
               {/* Board silkscreen title */}
@@ -503,32 +505,43 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
                 {board.manufacturer} {board.model}
               </text>
 
-              {/* Onboard LED indicator (GPIO2) */}
-              <g
-                style={{ cursor: "pointer" }}
-                onClick={() => onSelect({ kind: "gpio", gpio: 2 })}
-              >
-                <circle
-                  cx={boardX + boardW - 66}
-                  cy={boardY + boardH - 86}
-                  r={6}
-                  fill={
-                    project.gpios["2"]?.mode !== "unassigned" ? "#38bdf8" : "#1e3a5f"
-                  }
-                  stroke="#7dd3fc"
-                  strokeWidth={1.2}
-                />
-                <text
-                  x={boardX + boardW - 66}
-                  y={boardY + boardH - 70}
-                  textAnchor="middle"
-                  fill="#7dd3fc"
-                  fontSize="8.5"
-                  fontFamily="ui-monospace, monospace"
-                >
-                  LED (D2)
-                </text>
-              </g>
+              {/* Onboard LED indicator (dynamic from board definition) */}
+              {(() => {
+                const led = board.onboard_components.find(
+                  (c) => c.kind === "led" && c.gpio !== null && c.gpio !== undefined
+                );
+                if (!led || led.gpio === null || led.gpio === undefined) return null;
+                const ledGpio = led.gpio;
+                return (
+                  <g
+                    style={{ cursor: "pointer" }}
+                    onClick={() => onSelect({ kind: "gpio", gpio: ledGpio })}
+                  >
+                    <circle
+                      cx={boardX + boardW - 66}
+                      cy={boardY + boardH - 86}
+                      r={6}
+                      fill={
+                        project.gpios[String(ledGpio)]?.mode !== "unassigned"
+                          ? "#38bdf8"
+                          : "#1e3a5f"
+                      }
+                      stroke="#7dd3fc"
+                      strokeWidth={1.2}
+                    />
+                    <text
+                      x={boardX + boardW - 66}
+                      y={boardY + boardH - 70}
+                      textAnchor="middle"
+                      fill="#7dd3fc"
+                      fontSize="8.5"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      LED (IO{ledGpio})
+                    </text>
+                  </g>
+                );
+              })()}
 
               {/* EN and BOOT buttons */}
               <rect

@@ -75,6 +75,7 @@ const CATEGORY_ORDER: BlockCategory[] = [
   "data",
   "time",
   "communication",
+  "modules",
   "entry",
 ];
 
