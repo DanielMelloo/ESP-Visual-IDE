@@ -105,6 +105,39 @@ BUILTIN_BLOCKS: list[BlockDefinition] = [
     ),
     # --- HARDWARE / GPIO & COMPONENT REFERENCES ---
     BlockDefinition(
+        type="hardware.onboard_led_set",
+        title="LED Interno (Ligar/Desligar)",
+        category=BlockCategory.HARDWARE,
+        description="Liga ou desliga diretamente o LED interno (onboard) da placa selecionada (ex.: GPIO2 no ESP32 DevKit V1, respeitando polaridade ativo-baixo no NodeMCU).",
+        required_gpio_capability="digital_out",
+        ports=[
+            _exec_in(),
+            _data_in("state", "Ligado (bool)", DataType.BOOL, required=False),
+            _exec_out(),
+        ],
+        properties=[
+            PropertyDefinition(
+                key="state",
+                label="Estado do LED Interno",
+                kind="select",
+                default="ON",
+                options=[
+                    PropertyOption(value="ON", label="LIGADO (ON)"),
+                    PropertyOption(value="OFF", label="DESLIGADO (OFF)"),
+                ],
+                help_text="Acende ou apaga o LED onboard automaticamente no pino correto da placa.",
+            )
+        ],
+    ),
+    BlockDefinition(
+        type="hardware.onboard_led_ref",
+        title="Referência: LED Interno",
+        category=BlockCategory.HARDWARE,
+        description="Fornece a referência de GPIO (gpio_ref) do LED interno (onboard) da placa atual para conectar em Escrever Digital ou PWM.",
+        ports=[_gpio_out("gpio", "LED Interno")],
+        properties=[],
+    ),
+    BlockDefinition(
         type="hardware.gpio_ref",
         title="Referência de GPIO",
         category=BlockCategory.HARDWARE,

@@ -39,7 +39,7 @@ from esp_ide.codegen.ir import (
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.project.models import GpioMode, GraphContainer, InitialState, ProjectModel, PullMode
-from esp_ide.validation.graph_validator import resolve_node_gpio
+from esp_ide.validation.graph_validator import get_board_onboard_led, resolve_node_gpio
 
 
 def _sanitize_identifier(raw: str, prefix: str = "id") -> str:
@@ -83,19 +83,23 @@ class _GraphLowerer:
         project: ProjectModel,
         pin_symbols: dict[int, str],
         warnings: list[str],
+        board: BoardDefinition | None = None,
         adapter_registry: AdapterRegistry | None = None,
         extra_includes: list[str] | None = None,
         extra_lib_deps: list[str] | None = None,
         extra_globals: list[str] | None = None,
+        auto_output_gpios: set[int] | None = None,
     ) -> None:
         self.graph = graph
         self.project = project
         self.pin_symbols = pin_symbols
         self.warnings = warnings
+        self.board = board
         self.adapter_registry = adapter_registry
         self.extra_includes = extra_includes if extra_includes is not None else []
         self.extra_lib_deps = extra_lib_deps if extra_lib_deps is not None else []
         self.extra_globals = extra_globals if extra_globals is not None else []
+        self.auto_output_gpios = auto_output_gpios if auto_output_gpios is not None else set()
         self.nodes_by_id: dict[str, BlockNode] = {n.id: n for n in graph.nodes}
         self.incoming: dict[tuple[str, str], list[GraphEdge]] = {}
         self.outgoing_exec: dict[tuple[str, str], str] = {}
@@ -129,6 +133,7 @@ class _GraphLowerer:
         if not roots:
             # Fallback: single standalone exec-capable node
             exec_types = {
+                "hardware.onboard_led_set",
                 "gpio.configure",
                 "gpio.digital_write",
                 "gpio.pwm_write",
@@ -167,8 +172,44 @@ class _GraphLowerer:
             if node.comment.strip():
                 stmts.append(CommentStmt(text=node.comment.strip(), source=src))
 
-            if node.type == "gpio.configure":
-                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+            if node.type == "hardware.onboard_led_set":
+                led = get_board_onboard_led(self.board)
+                if led is not None and led.gpio is not None:
+                    self.auto_output_gpios.add(led.gpio)
+                    want_on = str(node.properties.get("state", "ON")).upper() == "ON"
+                    state_expr = self._resolve_input_expr(
+                        node.id,
+                        "state",
+                        fallback=LiteralExpr(
+                            data_type=DataType.BOOL,
+                            value=want_on,
+                            source=src,
+                        ),
+                        eval_stack=set(),
+                    )
+                    if led.active_low:
+                        if isinstance(state_expr, LiteralExpr) and state_expr.data_type == DataType.BOOL:
+                            level_expr: ExprIR = LiteralExpr(
+                                data_type=DataType.BOOL,
+                                value=(not bool(state_expr.value)),
+                                source=src,
+                            )
+                        else:
+                            level_expr = UnaryExpr(operator="!", operand=state_expr, source=src)
+                    else:
+                        level_expr = state_expr
+                    stmts.append(
+                        DigitalWriteStmt(
+                            gpio=led.gpio,
+                            pin_symbol=self.pin_symbols.get(led.gpio),
+                            level=level_expr,
+                            source=src,
+                        )
+                    )
+                current_id = self.outgoing_exec.get((node.id, "exec_out"))
+
+            elif node.type == "gpio.configure":
+                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
                 if gpio is not None:
                     mode_str = str(node.properties.get("mode", "digital_out"))
                     arduino_mode = _gpio_mode_to_arduino(mode_str) or "OUTPUT"
@@ -183,7 +224,7 @@ class _GraphLowerer:
                 current_id = self.outgoing_exec.get((node.id, "exec_out"))
 
             elif node.type == "gpio.digital_write":
-                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
                 if gpio is not None:
                     level_expr = self._resolve_input_expr(
                         node.id,
@@ -206,7 +247,7 @@ class _GraphLowerer:
                 current_id = self.outgoing_exec.get((node.id, "exec_out"))
 
             elif node.type == "gpio.pwm_write":
-                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
                 if gpio is not None:
                     duty_expr = self._resolve_input_expr(
                         node.id,
@@ -237,7 +278,7 @@ class _GraphLowerer:
                 current_id = self.outgoing_exec.get((node.id, "exec_out"))
 
             elif node.type == "gpio.dac_write":
-                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+                gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
                 if gpio is not None:
                     val_expr = self._resolve_input_expr(
                         node.id,
@@ -392,7 +433,7 @@ class _GraphLowerer:
                 self.extra_globals.append(decl)
 
     def _render_adapter_template(self, template: str, node: BlockNode) -> str:
-        gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+        gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
         ctx: dict[str, object] = {
             "gpio": gpio if gpio is not None else 0,
             "pin": self.pin_symbols.get(gpio, str(gpio)) if gpio is not None else "0",
@@ -460,7 +501,7 @@ class _GraphLowerer:
             return None
 
         if node.type == "gpio.digital_read":
-            gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+            gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
             if gpio is not None:
                 return GpioReadExpr(
                     gpio=gpio,
@@ -471,7 +512,7 @@ class _GraphLowerer:
             return None
 
         if node.type == "gpio.analog_read":
-            gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id)
+            gpio = resolve_node_gpio(node, self.graph, self.nodes_by_id, board=self.board)
             if gpio is not None:
                 return GpioReadExpr(
                     gpio=gpio,
@@ -581,13 +622,17 @@ def build_program_ir(
                 break
 
     # Build PinConstantIR list for all configured or referenced GPIOs
+    onboard_led = get_board_onboard_led(board)
     pin_constants: list[PinConstantIR] = []
     pin_symbols: dict[int, str] = {}
     for gpio_key in sorted(project.gpios.keys(), key=lambda k: int(k)):
         cfg = project.gpios[gpio_key]
         if cfg.mode == GpioMode.UNASSIGNED and not cfg.block_ids and not cfg.alias:
             continue
-        sym = _pin_symbol(cfg.gpio, cfg.alias)
+        if not cfg.alias and onboard_led is not None and onboard_led.gpio == cfg.gpio:
+            sym = "PIN_LED_ONBOARD"
+        else:
+            sym = _pin_symbol(cfg.gpio, cfg.alias)
         pin_symbols[cfg.gpio] = sym
         phys = board.get_physical_pin_for_gpio(cfg.gpio) if board is not None else None
         pin_constants.append(
@@ -618,6 +663,32 @@ def build_program_ir(
     extra_includes: list[str] = ["<Arduino.h>"]
     extra_lib_deps: list[str] = []
     extra_globals: list[str] = []
+    auto_output_gpios: set[int] = set()
+
+    # Ensure onboard LED pin has a clean symbol if used by onboard_led blocks
+    onboard_led = get_board_onboard_led(board)
+    if onboard_led is not None and onboard_led.gpio is not None and onboard_led.gpio not in pin_symbols:
+        uses_onboard = any(
+            n.type in {"hardware.onboard_led_set", "hardware.onboard_led_ref"}
+            for g in project.all_graphs()
+            for n in g.nodes
+        )
+        if uses_onboard:
+            sym = "PIN_LED_ONBOARD"
+            pin_symbols[onboard_led.gpio] = sym
+            phys = board.get_physical_pin_for_gpio(onboard_led.gpio) if board is not None else None
+            pin_constants.append(
+                PinConstantIR(
+                    gpio=onboard_led.gpio,
+                    symbol=sym,
+                    physical_pin=phys.physical_pin if phys else None,
+                    silkscreen=phys.label if phys else None,
+                    mode="digital_out",
+                    initial_state="low",
+                    pull="none",
+                    notes=onboard_led.name,
+                )
+            )
 
     # Lower Setup & Loop graphs
     setup_lowerer = _GraphLowerer(
@@ -625,14 +696,30 @@ def build_program_ir(
         project,
         pin_symbols,
         warnings,
+        board=board,
         adapter_registry=adapter_registry,
         extra_includes=extra_includes,
         extra_lib_deps=extra_lib_deps,
         extra_globals=extra_globals,
+        auto_output_gpios=auto_output_gpios,
     )
     explicit_setup_stmts = setup_lowerer.lower_from_entry()
 
-    # Auto-emit pinMode + initial digitalWrite for configured project GPIOs not explicitly configured in Setup
+    loop_lowerer = _GraphLowerer(
+        project.graphs.loop,
+        project,
+        pin_symbols,
+        warnings,
+        board=board,
+        adapter_registry=adapter_registry,
+        extra_includes=extra_includes,
+        extra_lib_deps=extra_lib_deps,
+        extra_globals=extra_globals,
+        auto_output_gpios=auto_output_gpios,
+    )
+    loop_body = loop_lowerer.lower_from_entry()
+
+    # Auto-emit pinMode + initial digitalWrite for configured project GPIOs & onboard LED not explicitly configured in Setup
     configured_in_setup = {
         stmt.gpio for stmt in explicit_setup_stmts if isinstance(stmt, PinModeStmt)
     }
@@ -651,6 +738,7 @@ def build_program_ir(
                     source=None,
                 )
             )
+            configured_in_setup.add(cfg.gpio)
             if cfg.mode == GpioMode.DIGITAL_OUT and cfg.initial_state != InitialState.FLOATING:
                 auto_setup_stmts.append(
                     DigitalWriteStmt(
@@ -664,19 +752,18 @@ def build_program_ir(
                     )
                 )
 
-    setup_body = [*auto_setup_stmts, *explicit_setup_stmts]
+    for gnum in sorted(auto_output_gpios):
+        if gnum not in configured_in_setup:
+            auto_setup_stmts.append(
+                PinModeStmt(
+                    gpio=gnum,
+                    pin_symbol=pin_symbols.get(gnum),
+                    arduino_mode="OUTPUT",
+                    source=None,
+                )
+            )
 
-    loop_lowerer = _GraphLowerer(
-        project.graphs.loop,
-        project,
-        pin_symbols,
-        warnings,
-        adapter_registry=adapter_registry,
-        extra_includes=extra_includes,
-        extra_lib_deps=extra_lib_deps,
-        extra_globals=extra_globals,
-    )
-    loop_body = loop_lowerer.lower_from_entry()
+    setup_body = [*auto_setup_stmts, *explicit_setup_stmts]
 
     # Lower custom graphs (events, interrupts, timers, functions)
     functions: list[FunctionIR] = []
@@ -691,10 +778,12 @@ def build_program_ir(
             project,
             pin_symbols,
             warnings,
+            board=board,
             adapter_registry=adapter_registry,
             extra_includes=extra_includes,
             extra_lib_deps=extra_lib_deps,
             extra_globals=extra_globals,
+            auto_output_gpios=auto_output_gpios,
         )
         c_name = _sanitize_identifier(extra.name, prefix=extra.kind)
         functions.append(

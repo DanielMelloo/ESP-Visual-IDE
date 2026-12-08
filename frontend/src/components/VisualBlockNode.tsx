@@ -60,6 +60,12 @@ function summarizeBlock(
   const chips: string[] = [];
   const props = node.properties ?? {};
 
+  if (node.type === "hardware.onboard_led_set") {
+    chips.push(props.state === "OFF" ? "LED ONBOARD · OFF" : "LED ONBOARD · ON");
+  }
+  if (node.type === "hardware.onboard_led_ref") {
+    chips.push("LED ONBOARD");
+  }
   if (props.gpio !== undefined && props.gpio !== null && props.gpio !== "") {
     const g = Number(props.gpio);
     const alias = gpios[String(g)]?.alias;

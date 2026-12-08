@@ -204,3 +204,64 @@ def test_api_export_zip_and_compile_validation_gate(tmp_path: Path) -> None:
     assert body["success"] is False
     assert body["exit_code"] == 2
     assert "bloqueada" in body["stderr"].lower()
+
+
+def test_onboard_led_blocks_respect_board_gpio_and_active_low_polarity(tmp_path: Path) -> None:
+    app = create_app(
+        builtin_packages_dir=REPO_ROOT / "packages",
+        user_packages_dir=tmp_path / "user_pkgs",
+        frontend_dist_dir=tmp_path / "no_dist",
+        build_workspace_dir=tmp_path / "builds",
+    )
+    client = TestClient(app)
+
+    # 1. ESP32 DevKit V1 (GPIO2 active-high): ON -> HIGH, OFF -> LOW
+    r_esp32 = client.put(
+        "/api/project/graphs/loop",
+        json={
+            "nodes": [
+                {"id": "l_entry", "type": "entry.loop"},
+                {"id": "led_on", "type": "hardware.onboard_led_set", "properties": {"state": "ON"}},
+                {"id": "led_off", "type": "hardware.onboard_led_set", "properties": {"state": "OFF"}},
+            ],
+            "edges": [
+                {"id": "e1", "source_node": "l_entry", "source_port": "exec_out", "target_node": "led_on", "target_port": "exec_in", "kind": "exec"},
+                {"id": "e2", "source_node": "led_on", "source_port": "exec_out", "target_node": "led_off", "target_port": "exec_in", "kind": "exec"},
+            ],
+        },
+    )
+    assert r_esp32.status_code == 200
+    assert r_esp32.json()["validation"]["valid"] is True
+    assert "loop:led_on" in r_esp32.json()["project"]["gpios"]["2"]["block_ids"]
+    cpp_esp32 = next(
+        f["content"]
+        for f in client.get("/api/codegen/generate").json()["codegen"]["files"]
+        if f["path"] == "src/main.cpp"
+    )
+    assert "digitalWrite(PIN_LED_ONBOARD, HIGH);" in cpp_esp32
+    assert "digitalWrite(PIN_LED_ONBOARD, LOW);" in cpp_esp32
+
+    # 2. NodeMCU ESP8266 (GPIO2 active-low): ON -> LOW, auto-emits pinMode(PIN_LED_ONBOARD, OUTPUT)
+    client.post(
+        "/api/project/new",
+        json={"name": "Blink NodeMCU", "board_id": "nodemcu.esp8266-v2-30pin", "framework": "arduino"},
+    )
+    client.put(
+        "/api/project/graphs/loop",
+        json={
+            "nodes": [
+                {"id": "l_entry", "type": "entry.loop"},
+                {"id": "led_on", "type": "hardware.onboard_led_set", "properties": {"state": "ON"}},
+            ],
+            "edges": [
+                {"id": "e1", "source_node": "l_entry", "source_port": "exec_out", "target_node": "led_on", "target_port": "exec_in", "kind": "exec"},
+            ],
+        },
+    )
+    cpp_8266 = next(
+        f["content"]
+        for f in client.get("/api/codegen/generate").json()["codegen"]["files"]
+        if f["path"] == "src/main.cpp"
+    )
+    assert "pinMode(PIN_LED_ONBOARD, OUTPUT);" in cpp_8266
+    assert "digitalWrite(PIN_LED_ONBOARD, LOW);" in cpp_8266

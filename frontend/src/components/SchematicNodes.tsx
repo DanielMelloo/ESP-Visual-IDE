@@ -173,11 +173,14 @@ export const SchematicBoardNode: React.FC<NodeProps<SchBoardFlowNode>> = ({ data
           const g = pin.gpio as number;
           const cfg = gpios[String(g)];
           const active = cfg && cfg.mode !== "unassigned";
+          const isOnboardLed = board?.onboard_components.some(
+            (c) => c.kind === "led" && c.gpio === g
+          );
           return (
             <div key={g} className="sch-pin-row right">
               <span className="mono">
-                GPIO{g}
-                {cfg?.alias ? ` · ${cfg.alias}` : ` (${pin.label})`}
+                {isOnboardLed ? "★ " : ""}GPIO{g}
+                {cfg?.alias ? ` · ${cfg.alias}` : isOnboardLed ? " · LED Onboard" : ` (${pin.label})`}
               </span>
               <Handle
                 type="source"

@@ -1,0 +1,454 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "name": "main",
+    "description": "Projeto ESP importado de 'main.cpp' (cpp).",
+    "author": "",
+    "created_at": "2026-12-08T20:14:52.666290+00:00",
+    "updated_at": "2026-12-08T20:15:04.615456+00:00"
+  },
+  "board": {
+    "board_id": "doit.esp32-devkit-v1-30pin",
+    "mcu_id": "espressif.esp32-wroom-32",
+    "package_id": "espressif.esp32-devkit-v1",
+    "framework": "arduino"
+  },
+  "features": {
+    "wifi_enabled": false,
+    "bluetooth_enabled": false,
+    "serial_console_enabled": true
+  },
+  "gpios": {
+    "1": {
+      "gpio": 1,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "2": {
+      "gpio": 2,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "3": {
+      "gpio": 3,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "4": {
+      "gpio": 4,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "5": {
+      "gpio": 5,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "12": {
+      "gpio": 12,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "13": {
+      "gpio": 13,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "14": {
+      "gpio": 14,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "15": {
+      "gpio": 15,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "16": {
+      "gpio": 16,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "17": {
+      "gpio": 17,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "18": {
+      "gpio": 18,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "19": {
+      "gpio": 19,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "21": {
+      "gpio": 21,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "22": {
+      "gpio": 22,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "23": {
+      "gpio": 23,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "25": {
+      "gpio": 25,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "26": {
+      "gpio": 26,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "27": {
+      "gpio": 27,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "32": {
+      "gpio": 32,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "33": {
+      "gpio": 33,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "34": {
+      "gpio": 34,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "35": {
+      "gpio": 35,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "36": {
+      "gpio": 36,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "39": {
+      "gpio": 39,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    }
+  },
+  "variables": [],
+  "components": [],
+  "modules": [],
+  "graphs": {
+    "setup": {
+      "id": "setup",
+      "name": "Setup",
+      "kind": "setup",
+      "nodes": [
+        {
+          "id": "setup_entry",
+          "type": "entry.setup",
+          "label": null,
+          "properties": {},
+          "position": {
+            "x": 40.0,
+            "y": 120.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "setup_b1",
+          "type": "comm.serial_begin",
+          "label": null,
+          "properties": {
+            "baud_rate": "115200"
+          },
+          "position": {
+            "x": 310.0,
+            "y": 110.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "setup_b2",
+          "type": "time.delay",
+          "label": null,
+          "properties": {
+            "ms": 400
+          },
+          "position": {
+            "x": 580.0,
+            "y": 110.0
+          },
+          "comment": ""
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_setup_1",
+          "source_node": "setup_entry",
+          "source_port": "exec_out",
+          "target_node": "setup_b1",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "e_setup_2",
+          "source_node": "setup_b1",
+          "source_port": "exec_out",
+          "target_node": "setup_b2",
+          "target_port": "exec_in",
+          "kind": "exec"
+        }
+      ]
+    },
+    "loop": {
+      "id": "loop",
+      "name": "Loop",
+      "kind": "loop",
+      "nodes": [
+        {
+          "id": "loop_entry",
+          "type": "entry.loop",
+          "label": null,
+          "properties": {},
+          "position": {
+            "x": 40.0,
+            "y": 120.0
+          },
+          "comment": ""
+        }
+      ],
+      "edges": []
+    },
+    "events": [],
+    "interrupts": [],
+    "timers": [],
+    "functions": []
+  },
+  "schematic": {
+    "nodes": [
+      {
+        "id": "sch_board",
+        "kind": "board",
+        "label": "DOIT ESP32 DEVKIT V1 (30 pinos)",
+        "component_instance_id": null,
+        "voltage_v": null,
+        "position": {
+          "x": 40.0,
+          "y": 60.0
+        }
+      }
+    ],
+    "wires": []
+  }
+}

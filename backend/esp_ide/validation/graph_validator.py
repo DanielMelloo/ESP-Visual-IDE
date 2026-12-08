@@ -37,15 +37,33 @@ def is_data_type_compatible(source: DataType | None, target: DataType | None) ->
     return False
 
 
+def get_board_onboard_led(board: BoardDefinition | None):
+    """Return the first onboard LED component defined on the board, if any."""
+    if board is None:
+        return None
+    for comp in board.onboard_components:
+        if comp.kind == "led" and comp.gpio is not None:
+            return comp
+    return None
+
+
 def resolve_node_gpio(
     node: BlockNode,
     graph: GraphContainer,
     nodes_by_id: dict[str, BlockNode],
+    board: BoardDefinition | None = None,
 ) -> int | None:
-    """Resolve the GPIO referenced by a block either via an incoming gpio_ref edge or its fallback property."""
+    """Resolve the GPIO referenced by a block either via an incoming gpio_ref edge, onboard LED, or fallback property."""
+    if node.type in {"hardware.onboard_led_ref", "hardware.onboard_led_set"}:
+        led = get_board_onboard_led(board)
+        return led.gpio if led is not None else None
+
     for edge in graph.edges:
         if edge.target_node == node.id and edge.target_port == "gpio" and edge.kind == PortKind.GPIO_REF:
             src_node = nodes_by_id.get(edge.source_node)
+            if src_node is not None and src_node.type == "hardware.onboard_led_ref":
+                led = get_board_onboard_led(board)
+                return led.gpio if led is not None else None
             if src_node is not None and src_node.type == "hardware.gpio_ref":
                 raw = src_node.properties.get("gpio")
                 if raw is not None and str(raw) != "":
@@ -62,13 +80,15 @@ def resolve_node_gpio(
     return None
 
 
-def sync_gpio_block_references(project: ProjectModel) -> None:
+def sync_gpio_block_references(
+    project: ProjectModel, board: BoardDefinition | None = None
+) -> None:
     """Keep GpioConfig.block_ids synchronized with all graph blocks referencing each GPIO."""
     refs: dict[int, list[str]] = defaultdict(list)
     for graph in project.all_graphs():
         nodes_by_id = {n.id: n for n in graph.nodes}
         for node in graph.nodes:
-            gpio_num = resolve_node_gpio(node, graph, nodes_by_id)
+            gpio_num = resolve_node_gpio(node, graph, nodes_by_id, board=board)
             if gpio_num is not None:
                 ref_tag = f"{graph.id}:{node.id}"
                 if ref_tag not in refs[gpio_num]:
@@ -107,7 +127,7 @@ def validate_graphs(
 ) -> list[Diagnostic]:
     """Validate all project graphs: ports, types, cycles, completeness, ISR safety, and GPIO support."""
     diagnostics: list[Diagnostic] = []
-    sync_gpio_block_references(project)
+    sync_gpio_block_references(project, board=board)
 
     for graph in project.all_graphs():
         diagnostics.extend(_validate_single_graph(graph, project, board, mcu, catalog))
@@ -506,24 +526,41 @@ def _validate_single_graph(
 
         # GPIO reference & hardware capability checks
         uses_gpio = (
-            node.type == "hardware.gpio_ref"
+            node.type in {"hardware.gpio_ref", "hardware.onboard_led_ref", "hardware.onboard_led_set"}
             or any(p.kind == PortKind.GPIO_REF and p.direction == PortDirection.INPUT for p in bdef.ports)
         )
         if uses_gpio:
-            gpio_num = resolve_node_gpio(node, graph, nodes_by_id)
+            gpio_num = resolve_node_gpio(node, graph, nodes_by_id, board=board)
             if gpio_num is None:
-                diags.append(
-                    Diagnostic(
-                        code="ERR_BLOCK_MISSING_GPIO",
-                        severity=DiagnosticSeverity.ERROR,
-                        message=f"Bloco '{bdef.title}' não possui um GPIO conectado ou selecionado.",
-                        suggestion="Conecte um bloco 'Referência de GPIO' ou selecione um GPIO no Inspector.",
-                        graph_id=graph.id,
-                        node_id=node.id,
-                        target_kind="block",
-                        target_id=node.id,
+                if node.type in {"hardware.onboard_led_ref", "hardware.onboard_led_set"}:
+                    diags.append(
+                        Diagnostic(
+                            code="ERR_BOARD_NO_ONBOARD_LED",
+                            severity=DiagnosticSeverity.ERROR,
+                            message=(
+                                f"A placa selecionada ({board.model if board else 'desconhecida'}) "
+                                "não possui LED interno (onboard) catalogado."
+                            ),
+                            suggestion="Use um bloco 'Referência de GPIO' para um LED externo.",
+                            graph_id=graph.id,
+                            node_id=node.id,
+                            target_kind="block",
+                            target_id=node.id,
+                        )
                     )
-                )
+                else:
+                    diags.append(
+                        Diagnostic(
+                            code="ERR_BLOCK_MISSING_GPIO",
+                            severity=DiagnosticSeverity.ERROR,
+                            message=f"Bloco '{bdef.title}' não possui um GPIO conectado ou selecionado.",
+                            suggestion="Conecte um bloco 'Referência de GPIO' ou selecione um GPIO no Inspector.",
+                            graph_id=graph.id,
+                            node_id=node.id,
+                            target_kind="block",
+                            target_id=node.id,
+                        )
+                    )
             else:
                 diags.extend(
                     _validate_block_gpio_compatibility(
