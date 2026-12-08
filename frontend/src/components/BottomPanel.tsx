@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Hammer,
   Info,
   MessageSquare,
@@ -30,6 +32,8 @@ interface BottomPanelProps {
   validation: ValidationReport;
   messages: Array<{ id: number; time: string; text: string }>;
   activeTab: BottomTab;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onChangeTab: (tab: BottomTab) => void;
   buildEnv: BuildEnvironmentResponse | null;
   buildResult: BuildResult | null;
@@ -48,6 +52,8 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   validation,
   messages,
   activeTab,
+  collapsed,
+  onToggleCollapse,
   onChangeTab,
   buildEnv,
   buildResult,
@@ -132,12 +138,19 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     setTxInput("");
   };
 
+  const selectTab = (next: BottomTab) => {
+    onChangeTab(next);
+    if (collapsed) {
+      onToggleCollapse();
+    }
+  };
+
   return (
-    <section className="panel panel-bottom">
+    <section className={`panel panel-bottom ${collapsed ? "panel-bottom-collapsed" : ""}`}>
       <div className="bottom-tabs">
         <button
-          className={`tab-btn ${activeTab === "diagnostics" ? "active" : ""}`}
-          onClick={() => onChangeTab("diagnostics")}
+          className={`tab-btn ${activeTab === "diagnostics" && !collapsed ? "active" : ""}`}
+          onClick={() => selectTab("diagnostics")}
         >
           <AlertTriangle size={13} />
           <span>Diagnósticos</span>
@@ -150,16 +163,16 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         </button>
 
         <button
-          className={`tab-btn ${activeTab === "messages" ? "active" : ""}`}
-          onClick={() => onChangeTab("messages")}
+          className={`tab-btn ${activeTab === "messages" && !collapsed ? "active" : ""}`}
+          onClick={() => selectTab("messages")}
         >
           <MessageSquare size={13} />
           <span>Mensagens ({messages.length})</span>
         </button>
 
         <button
-          className={`tab-btn ${activeTab === "build" ? "active" : ""}`}
-          onClick={() => onChangeTab("build")}
+          className={`tab-btn ${activeTab === "build" && !collapsed ? "active" : ""}`}
+          onClick={() => selectTab("build")}
         >
           <Hammer size={13} />
           <span>Compilação PlatformIO</span>
@@ -171,16 +184,25 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         </button>
 
         <button
-          className={`tab-btn ${activeTab === "serial" ? "active" : ""}`}
-          onClick={() => onChangeTab("serial")}
+          className={`tab-btn ${activeTab === "serial" && !collapsed ? "active" : ""}`}
+          onClick={() => selectTab("serial")}
         >
           <Terminal size={13} />
           <span>Monitor Serial</span>
           {serialStatus.connected && <span className="count-pill ok">ON</span>}
         </button>
+
+        <button
+          className="icon-btn"
+          style={{ marginLeft: "auto" }}
+          onClick={onToggleCollapse}
+          title={collapsed ? "Expandir painel inferior" : "Recolher painel inferior"}
+        >
+          {collapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
       </div>
 
-      <div className="panel-scroll bottom-body">
+      {!collapsed && <div className="panel-scroll bottom-body">
         {activeTab === "diagnostics" && (
           <>
             {validation.diagnostics.length === 0 ? (
@@ -422,7 +444,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </section>
   );
 };

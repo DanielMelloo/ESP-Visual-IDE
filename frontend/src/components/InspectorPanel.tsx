@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Cpu,
   Info,
+  PanelRightClose,
+  PanelRightOpen,
   ShieldCheck,
   Trash2,
   Variable,
@@ -32,6 +34,8 @@ interface InspectorPanelProps {
   catalog: BlockDefinition[];
   componentsCatalog: ComponentDefinition[];
   selection: SelectionTarget;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onUpdateGpio: (gpio: number, patch: Partial<GpioConfig>) => Promise<void>;
   onUpdateProject: (patch: {
     name?: string;
@@ -120,6 +124,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   catalog,
   componentsCatalog,
   selection,
+  collapsed,
+  onToggleCollapse,
   onUpdateGpio,
   onUpdateProject,
   onUpdateBlock,
@@ -166,11 +172,41 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     setProjDesc(project.metadata.description);
   }, [project.metadata.name, project.metadata.description]);
 
+  if (collapsed) {
+    return (
+      <aside className="panel panel-right panel-collapsed-rail">
+        <button
+          className="icon-btn"
+          onClick={onToggleCollapse}
+          title="Expandir Inspector"
+        >
+          <PanelRightOpen size={15} />
+        </button>
+        <button
+          className="collapsed-rail-label"
+          onClick={onToggleCollapse}
+          title="Expandir Inspector"
+        >
+          INSPECTOR
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <aside className="panel panel-right">
       <div className="panel-header">
         <span>INSPECTOR</span>
-        <span className="header-sub">{selection.kind.toUpperCase()}</span>
+        <div className="panel-header-actions">
+          <span className="header-sub">{selection.kind.toUpperCase()}</span>
+          <button
+            className="icon-btn"
+            onClick={onToggleCollapse}
+            title="Recolher Inspector"
+          >
+            <PanelRightClose size={14} />
+          </button>
+        </div>
       </div>
 
       <div className="panel-scroll inspector-body">

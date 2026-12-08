@@ -16,10 +16,14 @@ import {
 import {
   CheckCircle2,
   CircleDashed,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Zap,
 } from "lucide-react";
+import { usePersistedBool, usePersistedNumber } from "../hooks/usePanelLayout";
+import { ResizeHandle } from "./ResizeHandle";
 import type {
   ComponentDefinition,
   Diagnostic,
@@ -72,6 +76,8 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   onLog,
 }) => {
   const [search, setSearch] = useState("");
+  const [libWidth, resizeLib, resetLib] = usePersistedNumber("espide.compLibWidth", 235, 170, 440);
+  const [libCollapsed, setLibCollapsed] = usePersistedBool("espide.compLibCollapsed", false);
   const { project, board, validation } = workspace;
   const schematic = project.schematic;
 
@@ -316,73 +322,109 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
       : undefined;
 
   return (
-    <div className="block-editor-layout">
-      <div className="block-library">
-        <div className="library-header">CATÁLOGO DE COMPONENTES</div>
-        <div className="tree-search">
-          <Search size={13} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="LED, resistor, botão, sensor..."
-          />
+    <div
+      className="block-editor-layout"
+      style={{
+        gridTemplateColumns: libCollapsed ? "32px 1fr" : `${libWidth}px 5px 1fr`,
+      }}
+    >
+      {libCollapsed ? (
+        <div className="block-library panel-collapsed-rail">
+          <button
+            className="icon-btn"
+            onClick={() => setLibCollapsed(false)}
+            title="Expandir Catálogo de Componentes"
+          >
+            <PanelLeftOpen size={14} />
+          </button>
+          <button
+            className="collapsed-rail-label"
+            onClick={() => setLibCollapsed(false)}
+            title="Expandir Catálogo de Componentes"
+          >
+            COMPONENTES
+          </button>
         </div>
-
-        <div className="panel-scroll library-scroll">
-          <div className="lib-group">
-            <div className="lib-group-title">
-              <Zap size={12} /> Barramentos / Energia
-            </div>
-            <div className="rail-btn-row">
+      ) : (
+        <>
+          <div className="block-library">
+            <div className="library-header">
+              <span>CATÁLOGO DE COMPONENTES</span>
               <button
-                className="lib-block-btn"
-                onClick={() => handleAddRail("power_rail", "3V3 (3.3V)", 3.3)}
+                className="icon-btn"
+                onClick={() => setLibCollapsed(true)}
+                title="Recolher Catálogo de Componentes"
               >
-                <Plus size={11} /> <span>3V3</span>
-              </button>
-              <button
-                className="lib-block-btn"
-                onClick={() => handleAddRail("power_rail", "5V (VIN)", 5.0)}
-              >
-                <Plus size={11} /> <span>5V</span>
-              </button>
-              <button
-                className="lib-block-btn"
-                onClick={() => handleAddRail("gnd_rail", "GND (0V)", 0.0)}
-              >
-                <Plus size={11} /> <span>GND</span>
+                <PanelLeftClose size={13} />
               </button>
             </div>
-          </div>
+            <div className="tree-search">
+              <Search size={13} />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="LED, resistor, botão, sensor..."
+              />
+            </div>
 
-          <div className="lib-group">
-            <div className="lib-group-title">Componentes ({filteredCatalog.length})</div>
-            {filteredCatalog.map((comp) => (
-              <button
-                key={comp.id}
-                className="lib-block-btn"
-                onClick={() => void onAddComponent(comp.id)}
-                title={comp.description}
-              >
-                <Plus size={12} />
-                <div className="lib-block-text">
-                  <span>{comp.name}</span>
-                  <small className="mono">
-                    {comp.category}
-                    {comp.electrical_limits.nominal_voltage_v
-                      ? ` · ${comp.electrical_limits.nominal_voltage_v}V`
-                      : ""}
-                    {comp.electrical_limits.resistance_ohms
-                      ? ` · ${comp.electrical_limits.resistance_ohms}Ω`
-                      : ""}
-                  </small>
+            <div className="panel-scroll library-scroll">
+              <div className="lib-group">
+                <div className="lib-group-title">
+                  <Zap size={12} /> Barramentos / Energia
                 </div>
-              </button>
-            ))}
+                <div className="rail-btn-row">
+                  <button
+                    className="lib-block-btn"
+                    onClick={() => handleAddRail("power_rail", "3V3 (3.3V)", 3.3)}
+                  >
+                    <Plus size={11} /> <span>3V3</span>
+                  </button>
+                  <button
+                    className="lib-block-btn"
+                    onClick={() => handleAddRail("power_rail", "5V (VIN)", 5.0)}
+                  >
+                    <Plus size={11} /> <span>5V</span>
+                  </button>
+                  <button
+                    className="lib-block-btn"
+                    onClick={() => handleAddRail("gnd_rail", "GND (0V)", 0.0)}
+                  >
+                    <Plus size={11} /> <span>GND</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="lib-group">
+                <div className="lib-group-title">Componentes ({filteredCatalog.length})</div>
+                {filteredCatalog.map((comp) => (
+                  <button
+                    key={comp.id}
+                    className="lib-block-btn"
+                    onClick={() => void onAddComponent(comp.id)}
+                    title={comp.description}
+                  >
+                    <Plus size={12} />
+                    <div className="lib-block-text">
+                      <span>{comp.name}</span>
+                      <small className="mono">
+                        {comp.category}
+                        {comp.electrical_limits.nominal_voltage_v
+                          ? ` · ${comp.electrical_limits.nominal_voltage_v}V`
+                          : ""}
+                        {comp.electrical_limits.resistance_ohms
+                          ? ` · ${comp.electrical_limits.resistance_ohms}Ω`
+                          : ""}
+                      </small>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+          <ResizeHandle orientation="vertical" direction={1} onDelta={resizeLib} onReset={resetLib} />
+        </>
+      )}
 
       <div className="block-canvas-col">
         <div className="graph-toolbar">

@@ -8,6 +8,8 @@ import {
   GitBranch,
   Layers,
   Microchip,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   RefreshCw,
   Search,
@@ -23,6 +25,8 @@ interface ProjectTreeProps {
   tree: ProjectTreeNode;
   selection: SelectionTarget;
   activeGraphId: string;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onSelect: (target: SelectionTarget) => void;
   onOpenGraph: (graphId: string) => void;
   onOpenSchematic: (componentInstanceId?: string) => void;
@@ -90,6 +94,8 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
   tree,
   selection,
   activeGraphId,
+  collapsed,
+  onToggleCollapse,
   onSelect,
   onOpenGraph,
   onOpenSchematic,
@@ -232,10 +238,38 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
     );
   };
 
+  if (collapsed) {
+    return (
+      <aside className="panel panel-left panel-collapsed-rail">
+        <button
+          className="icon-btn"
+          onClick={onToggleCollapse}
+          title="Expandir Árvore do Projeto"
+        >
+          <PanelLeftOpen size={15} />
+        </button>
+        <button
+          className="collapsed-rail-label"
+          onClick={onToggleCollapse}
+          title="Expandir Árvore do Projeto"
+        >
+          ÁRVORE
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <aside className="panel panel-left">
       <div className="panel-header">
         <span>ÁRVORE DO PROJETO</span>
+        <button
+          className="icon-btn"
+          onClick={onToggleCollapse}
+          title="Recolher Árvore do Projeto"
+        >
+          <PanelLeftClose size={14} />
+        </button>
       </div>
       <div className="tree-search">
         <Search size={13} />

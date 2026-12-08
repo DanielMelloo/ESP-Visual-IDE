@@ -14,6 +14,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Trash2,
@@ -21,6 +23,8 @@ import {
   AlertTriangle,
   XCircle,
 } from "lucide-react";
+import { usePersistedBool, usePersistedNumber } from "../hooks/usePanelLayout";
+import { ResizeHandle } from "./ResizeHandle";
 import type {
   BlockCategory,
   BlockDefinition,
@@ -107,6 +111,8 @@ export const BlockEditorView: React.FC<BlockEditorViewProps> = ({
   onLog,
 }) => {
   const [search, setSearch] = useState("");
+  const [libWidth, resizeLib, resetLib] = usePersistedNumber("espide.blockLibWidth", 235, 170, 440);
+  const [libCollapsed, setLibCollapsed] = usePersistedBool("espide.blockLibCollapsed", false);
   const [newVarName, setNewVarName] = useState("");
   const [newVarType, setNewVarType] = useState<DataType>("int");
   const [newVarInit, setNewVarInit] = useState("0");
@@ -420,93 +426,129 @@ export const BlockEditorView: React.FC<BlockEditorViewProps> = ({
   const graphWarnCount = graphDiags.filter((d) => d.severity === "warning").length;
 
   return (
-    <div className="block-editor-layout">
+    <div
+      className="block-editor-layout"
+      style={{
+        gridTemplateColumns: libCollapsed ? "32px 1fr" : `${libWidth}px 5px 1fr`,
+      }}
+    >
       {/* Left Block Library & Variables Drawer */}
-      <div className="block-library">
-        <div className="library-header">BIBLIOTECA DE BLOCOS</div>
-        <div className="tree-search">
-          <Search size={13} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filtrar blocos..."
-          />
+      {libCollapsed ? (
+        <div className="block-library panel-collapsed-rail">
+          <button
+            className="icon-btn"
+            onClick={() => setLibCollapsed(false)}
+            title="Expandir Biblioteca de Blocos"
+          >
+            <PanelLeftOpen size={14} />
+          </button>
+          <button
+            className="collapsed-rail-label"
+            onClick={() => setLibCollapsed(false)}
+            title="Expandir Biblioteca de Blocos"
+          >
+            BLOCOS
+          </button>
         </div>
-
-        <div className="panel-scroll library-scroll">
-          {groupedCatalog.map((group) => (
-            <div key={group.category} className="lib-group">
-              <div className="lib-group-title">{CATEGORY_LABELS[group.category]}</div>
-              {group.items.map((blk) => (
-                <button
-                  key={blk.type}
-                  className="lib-block-btn"
-                  onClick={() => handleAddBlock(blk)}
-                  title={blk.description}
-                >
-                  <Plus size={12} />
-                  <div className="lib-block-text">
-                    <span>{blk.title}</span>
-                    <small className="mono">{blk.type}</small>
-                  </div>
-                </button>
-              ))}
+      ) : (
+        <>
+          <div className="block-library">
+            <div className="library-header">
+              <span>BIBLIOTECA DE BLOCOS</span>
+              <button
+                className="icon-btn"
+                onClick={() => setLibCollapsed(true)}
+                title="Recolher Biblioteca de Blocos"
+              >
+                <PanelLeftClose size={13} />
+              </button>
             </div>
-          ))}
-
-          <div className="lib-group">
-            <div className="lib-group-title">
-              <Variable size={12} /> Variáveis ({workspace.project.variables.length})
-            </div>
-            <form onSubmit={handleCreateVarSubmit} className="quick-var-form">
+            <div className="tree-search">
+              <Search size={13} />
               <input
                 type="text"
-                value={newVarName}
-                onChange={(e) => setNewVarName(e.target.value)}
-                placeholder="nome_var"
-                pattern="^[A-Za-z_][A-Za-z0-9_]*$"
-                title="Identificador C++ válido (ex.: contador, estado_led)"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filtrar blocos..."
               />
-              <div className="quick-var-row">
-                <select
-                  value={newVarType}
-                  onChange={(e) => setNewVarType(e.target.value as DataType)}
-                >
-                  <option value="int">int</option>
-                  <option value="float">float</option>
-                  <option value="bool">bool</option>
-                  <option value="string">string</option>
-                </select>
-                <input
-                  type="text"
-                  value={newVarInit}
-                  onChange={(e) => setNewVarInit(e.target.value)}
-                  placeholder="valor"
-                />
-                <button type="submit" className="btn-accent small-btn" title="Criar variável">
-                  <Plus size={12} />
-                </button>
-              </div>
-            </form>
+            </div>
 
-            {workspace.project.variables.map((v) => (
-              <button
-                key={v.id}
-                className={`var-chip-btn ${
-                  selection.kind === "variable" && selection.variableId === v.id ? "active" : ""
-                }`}
-                onClick={() => onSelect({ kind: "variable", variableId: v.id })}
-              >
-                <span className="mono">{v.name}</span>
-                <span className="muted mono">
-                  {v.data_type} = {String(v.initial_value)}
-                </span>
-              </button>
-            ))}
+            <div className="panel-scroll library-scroll">
+              {groupedCatalog.map((group) => (
+                <div key={group.category} className="lib-group">
+                  <div className="lib-group-title">{CATEGORY_LABELS[group.category]}</div>
+                  {group.items.map((blk) => (
+                    <button
+                      key={blk.type}
+                      className="lib-block-btn"
+                      onClick={() => handleAddBlock(blk)}
+                      title={blk.description}
+                    >
+                      <Plus size={12} />
+                      <div className="lib-block-text">
+                        <span>{blk.title}</span>
+                        <small className="mono">{blk.type}</small>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ))}
+
+              <div className="lib-group">
+                <div className="lib-group-title">
+                  <Variable size={12} /> Variáveis ({workspace.project.variables.length})
+                </div>
+                <form onSubmit={handleCreateVarSubmit} className="quick-var-form">
+                  <input
+                    type="text"
+                    value={newVarName}
+                    onChange={(e) => setNewVarName(e.target.value)}
+                    placeholder="nome_var"
+                    pattern="^[A-Za-z_][A-Za-z0-9_]*$"
+                    title="Identificador C++ válido (ex.: contador, estado_led)"
+                  />
+                  <div className="quick-var-row">
+                    <select
+                      value={newVarType}
+                      onChange={(e) => setNewVarType(e.target.value as DataType)}
+                    >
+                      <option value="int">int</option>
+                      <option value="float">float</option>
+                      <option value="bool">bool</option>
+                      <option value="string">string</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={newVarInit}
+                      onChange={(e) => setNewVarInit(e.target.value)}
+                      placeholder="valor"
+                    />
+                    <button type="submit" className="btn-accent small-btn" title="Criar variável">
+                      <Plus size={12} />
+                    </button>
+                  </div>
+                </form>
+
+                {workspace.project.variables.map((v) => (
+                  <button
+                    key={v.id}
+                    className={`var-chip-btn ${
+                      selection.kind === "variable" && selection.variableId === v.id ? "active" : ""
+                    }`}
+                    onClick={() => onSelect({ kind: "variable", variableId: v.id })}
+                  >
+                    <span className="mono">{v.name}</span>
+                    <span className="muted mono">
+                      {v.data_type} = {String(v.initial_value)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+          <ResizeHandle orientation="vertical" direction={1} onDelta={resizeLib} onReset={resetLib} />
+        </>
+      )}
 
       {/* Right React Flow Canvas */}
       <div className="block-canvas-col">

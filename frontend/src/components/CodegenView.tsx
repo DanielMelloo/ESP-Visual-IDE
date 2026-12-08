@@ -7,11 +7,15 @@ import {
   Download,
   FileCode2,
   Hammer,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Upload,
 } from "lucide-react";
 import { ideApi } from "../api/client";
+import { usePersistedBool, usePersistedNumber } from "../hooks/usePanelLayout";
 import type { CodegenPreviewResponse, WorkspaceSnapshot } from "../types/ide";
+import { ResizeHandle } from "./ResizeHandle";
 
 interface CodegenViewProps {
   workspace: WorkspaceSnapshot;
@@ -34,6 +38,16 @@ export const CodegenView: React.FC<CodegenViewProps> = ({
   const [selectedFile, setSelectedFile] = useState<string>("src/main.cpp");
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [sidebarWidth, resizeSidebar, resetSidebar] = usePersistedNumber(
+    "espide.codegenSidebarWidth",
+    220,
+    160,
+    400
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = usePersistedBool(
+    "espide.codegenSidebarCollapsed",
+    false
+  );
 
   const loadCodegen = useCallback(async () => {
     setLoading(true);
@@ -84,44 +98,85 @@ export const CodegenView: React.FC<CodegenViewProps> = ({
   };
 
   return (
-    <div className="codegen-layout">
-      <div className="codegen-sidebar">
-        <div className="library-header">ARQUIVOS GERADOS</div>
-        <div className="codegen-file-list">
-          {(preview?.codegen.files ?? []).map((f) => (
-            <button
-              key={f.path}
-              className={`codegen-file-btn ${selectedFile === f.path ? "active" : ""}`}
-              onClick={() => setSelectedFile(f.path)}
-            >
-              <FileCode2 size={14} />
-              <span className="mono">{f.path}</span>
-            </button>
-          ))}
-          <div className="codegen-sep" />
+    <div
+      className="codegen-layout"
+      style={{
+        gridTemplateColumns: sidebarCollapsed ? "32px 1fr" : `${sidebarWidth}px 5px 1fr`,
+      }}
+    >
+      {sidebarCollapsed ? (
+        <div className="codegen-sidebar panel-collapsed-rail">
           <button
-            className={`codegen-file-btn ${selectedFile === "__ir__" ? "active" : ""}`}
-            onClick={() => setSelectedFile("__ir__")}
+            className="icon-btn"
+            onClick={() => setSidebarCollapsed(false)}
+            title="Expandir Arquivos Gerados"
           >
-            <Code2 size={14} />
-            <span className="mono">IR / AST (JSON)</span>
+            <PanelLeftOpen size={14} />
+          </button>
+          <button
+            className="collapsed-rail-label"
+            onClick={() => setSidebarCollapsed(false)}
+            title="Expandir Arquivos Gerados"
+          >
+            ARQUIVOS
           </button>
         </div>
+      ) : (
+        <>
+          <div className="codegen-sidebar">
+            <div className="library-header">
+              <span>ARQUIVOS GERADOS</span>
+              <button
+                className="icon-btn"
+                onClick={() => setSidebarCollapsed(true)}
+                title="Recolher Arquivos Gerados"
+              >
+                <PanelLeftClose size={13} />
+              </button>
+            </div>
+            <div className="codegen-file-list">
+              {(preview?.codegen.files ?? []).map((f) => (
+                <button
+                  key={f.path}
+                  className={`codegen-file-btn ${selectedFile === f.path ? "active" : ""}`}
+                  onClick={() => setSelectedFile(f.path)}
+                >
+                  <FileCode2 size={14} />
+                  <span className="mono">{f.path}</span>
+                </button>
+              ))}
+              <div className="codegen-sep" />
+              <button
+                className={`codegen-file-btn ${selectedFile === "__ir__" ? "active" : ""}`}
+                onClick={() => setSelectedFile("__ir__")}
+              >
+                <Code2 size={14} />
+                <span className="mono">IR / AST (JSON)</span>
+              </button>
+            </div>
 
-        <div className="codegen-meta-box">
-          <div className="card-title">Pipeline de Geração</div>
-          <div className="pipeline-steps mono">
-            <span>Modelo (.espide.json)</span>
-            <span>↓ IR/AST</span>
-            <span>↓ Validação</span>
-            <span>↓ C++ (Arduino)</span>
-            <span>↓ PlatformIO Build</span>
+            <div className="codegen-meta-box">
+              <div className="card-title">Pipeline de Geração</div>
+              <div className="pipeline-steps mono">
+                <span>Modelo (.espide.json)</span>
+                <span>↓ IR/AST</span>
+                <span>↓ Validação</span>
+                <span>↓ C++ (Arduino)</span>
+                <span>↓ PlatformIO Build</span>
+              </div>
+              <p className="card-note">
+                Trechos dentro de <code>USER_CODE_BEGIN/END</code> são preservados ao regenerar.
+              </p>
+            </div>
           </div>
-          <p className="card-note">
-            Trechos dentro de <code>USER_CODE_BEGIN/END</code> são preservados ao regenerar.
-          </p>
-        </div>
-      </div>
+          <ResizeHandle
+            orientation="vertical"
+            direction={1}
+            onDelta={resizeSidebar}
+            onReset={resetSidebar}
+          />
+        </>
+      )}
 
       <div className="codegen-main">
         <div className="codegen-toolbar">

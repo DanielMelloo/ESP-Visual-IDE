@@ -9,7 +9,9 @@ import {
   PackageManagerModal,
 } from "./components/Modals";
 import { ProjectTree } from "./components/ProjectTree";
+import { ResizeHandle } from "./components/ResizeHandle";
 import { TopBar } from "./components/TopBar";
+import { usePersistedBool, usePersistedNumber } from "./hooks/usePanelLayout";
 import type {
   BlockDefinition,
   BlockNode,
@@ -56,6 +58,14 @@ export const App: React.FC = () => {
   const [selectedPort, setSelectedPort] = useState("");
   const [messages, setMessages] = useState<Array<{ id: number; time: string; text: string }>>([]);
 
+  // Resizable & collapsible panel layout (persisted in localStorage)
+  const [leftWidth, resizeLeft, resetLeft] = usePersistedNumber("espide.leftWidth", 280, 180, 520);
+  const [rightWidth, resizeRight, resetRight] = usePersistedNumber("espide.rightWidth", 340, 240, 600);
+  const [bottomHeight, resizeBottom, resetBottom] = usePersistedNumber("espide.bottomHeight", 200, 110, 520);
+  const [leftCollapsed, setLeftCollapsed] = usePersistedBool("espide.leftCollapsed", false);
+  const [rightCollapsed, setRightCollapsed] = usePersistedBool("espide.rightCollapsed", false);
+  const [bottomCollapsed, setBottomCollapsed] = usePersistedBool("espide.bottomCollapsed", false);
+
   const logMessage = useCallback((text: string) => {
     setMessages((prev) => [{ id: Date.now() + Math.random(), time: nowTime(), text }, ...prev]);
   }, []);
@@ -97,6 +107,7 @@ export const App: React.FC = () => {
   const handleCompile = useCallback(async () => {
     setBuilding(true);
     setBottomTab("build");
+    setBottomCollapsed(false);
     logMessage("Gerando IR/AST → C++ e iniciando compilação PlatformIO...");
     try {
       const res = await ideApi.compileFirmware(false);
@@ -116,6 +127,7 @@ export const App: React.FC = () => {
   const handleUpload = useCallback(async () => {
     setBuilding(true);
     setBottomTab("build");
+    setBottomCollapsed(false);
     logMessage(
       `Iniciando upload de firmware${selectedPort ? ` em ${selectedPort}` : " (porta automática)"}...`
     );
@@ -348,11 +360,27 @@ export const App: React.FC = () => {
     );
   }
 
+  const middleGridCols = [
+    leftCollapsed ? "32px" : `${leftWidth}px 5px`,
+    "1fr",
+    rightCollapsed ? "32px" : `5px ${rightWidth}px`,
+  ].join(" ");
+
+  const shellGridRows = bottomCollapsed
+    ? "46px 1fr 37px"
+    : `46px 1fr 5px ${bottomHeight}px`;
+
   return (
-    <div className="ide-shell">
+    <div className="ide-shell" style={{ gridTemplateRows: shellGridRows }}>
       <TopBar
         workspace={workspace}
         building={building}
+        leftCollapsed={leftCollapsed}
+        rightCollapsed={rightCollapsed}
+        bottomCollapsed={bottomCollapsed}
+        onToggleLeft={() => setLeftCollapsed((v) => !v)}
+        onToggleRight={() => setRightCollapsed((v) => !v)}
+        onToggleBottom={() => setBottomCollapsed((v) => !v)}
         onNewProject={() => setNewModalOpen(true)}
         onOpenProjectModal={() => setOpenEspModalOpen(true)}
         onExportProject={() => void handleExportProject()}
@@ -380,11 +408,13 @@ export const App: React.FC = () => {
         }}
       />
 
-      <div className="ide-middle">
+      <div className="ide-middle" style={{ gridTemplateColumns: middleGridCols }}>
         <ProjectTree
           tree={workspace.tree}
           selection={selection}
           activeGraphId={activeGraphId}
+          collapsed={leftCollapsed}
+          onToggleCollapse={() => setLeftCollapsed((v) => !v)}
           onSelect={(target) => {
             setSelection(target);
             if (target.kind === "board" || target.kind === "gpio") {
@@ -400,6 +430,15 @@ export const App: React.FC = () => {
           onOpenSchematic={handleOpenSchematic}
           onNotifySection={logMessage}
         />
+
+        {!leftCollapsed && (
+          <ResizeHandle
+            orientation="vertical"
+            direction={1}
+            onDelta={resizeLeft}
+            onReset={resetLeft}
+          />
+        )}
 
         <BoardPinoutView
           workspace={workspace}
@@ -426,11 +465,22 @@ export const App: React.FC = () => {
           onLog={logMessage}
         />
 
+        {!rightCollapsed && (
+          <ResizeHandle
+            orientation="vertical"
+            direction={-1}
+            onDelta={resizeRight}
+            onReset={resetRight}
+          />
+        )}
+
         <InspectorPanel
           workspace={workspace}
           catalog={catalog}
           componentsCatalog={componentsCatalog}
           selection={selection}
+          collapsed={rightCollapsed}
+          onToggleCollapse={() => setRightCollapsed((v) => !v)}
           onUpdateGpio={handleUpdateGpio}
           onUpdateProject={handleUpdateProject}
           onUpdateBlock={handleUpdateBlock}
@@ -445,10 +495,21 @@ export const App: React.FC = () => {
         />
       </div>
 
+      {!bottomCollapsed && (
+        <ResizeHandle
+          orientation="horizontal"
+          direction={-1}
+          onDelta={resizeBottom}
+          onReset={resetBottom}
+        />
+      )}
+
       <BottomPanel
         validation={workspace.validation}
         messages={messages}
         activeTab={bottomTab}
+        collapsed={bottomCollapsed}
+        onToggleCollapse={() => setBottomCollapsed((v) => !v)}
         onChangeTab={setBottomTab}
         buildEnv={buildEnv}
         buildResult={buildResult}

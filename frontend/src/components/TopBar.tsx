@@ -6,6 +6,9 @@ import {
   FolderOpen,
   Hammer,
   Package,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
   Radio,
   Terminal,
   AlertTriangle,
@@ -17,6 +20,12 @@ import type { WorkspaceSnapshot } from "../types/ide";
 interface TopBarProps {
   workspace: WorkspaceSnapshot;
   building: boolean;
+  leftCollapsed: boolean;
+  rightCollapsed: boolean;
+  bottomCollapsed: boolean;
+  onToggleLeft: () => void;
+  onToggleRight: () => void;
+  onToggleBottom: () => void;
   onNewProject: () => void;
   onOpenProjectModal: () => void;
   onExportProject: () => void;
@@ -30,6 +39,12 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   workspace,
   building,
+  leftCollapsed,
+  rightCollapsed,
+  bottomCollapsed,
+  onToggleLeft,
+  onToggleRight,
+  onToggleBottom,
   onNewProject,
   onOpenProjectModal,
   onExportProject,
@@ -116,6 +131,32 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="topbar-right">
+        <div className="layout-toggles" title="Mostrar/recolher painéis">
+          <button
+            className={`icon-btn layout-toggle ${!leftCollapsed ? "active" : ""}`}
+            onClick={onToggleLeft}
+            title={leftCollapsed ? "Expandir Árvore do Projeto" : "Recolher Árvore do Projeto"}
+          >
+            <PanelLeft size={14} />
+          </button>
+          <button
+            className={`icon-btn layout-toggle ${!bottomCollapsed ? "active" : ""}`}
+            onClick={onToggleBottom}
+            title={bottomCollapsed ? "Expandir Painel Inferior" : "Recolher Painel Inferior"}
+          >
+            <PanelBottom size={14} />
+          </button>
+          <button
+            className={`icon-btn layout-toggle ${!rightCollapsed ? "active" : ""}`}
+            onClick={onToggleRight}
+            title={rightCollapsed ? "Expandir Inspector" : "Recolher Inspector"}
+          >
+            <PanelRight size={14} />
+          </button>
+        </div>
+
+        <div className="divider-v" />
+
         <button className="btn-ghost" onClick={onNewProject} title="Criar novo projeto">
           <FilePlus2 size={15} />
           <span>Novo</span>
