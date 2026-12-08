@@ -3,7 +3,11 @@ import { ideApi } from "./api/client";
 import { BoardPinoutView } from "./components/BoardPinoutView";
 import { BottomPanel, type BottomTab } from "./components/BottomPanel";
 import { InspectorPanel } from "./components/InspectorPanel";
-import { NewProjectModal, PackageManagerModal } from "./components/Modals";
+import {
+  NewProjectModal,
+  OpenEspProjectModal,
+  PackageManagerModal,
+} from "./components/Modals";
 import { ProjectTree } from "./components/ProjectTree";
 import { TopBar } from "./components/TopBar";
 import type {
@@ -44,6 +48,7 @@ export const App: React.FC = () => {
   const [selection, setSelection] = useState<SelectionTarget>({ kind: "gpio", gpio: 4 });
   const [loadingError, setLoadingError] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
+  const [openEspModalOpen, setOpenEspModalOpen] = useState(false);
   const [pkgModalOpen, setPkgModalOpen] = useState(false);
   const [buildEnv, setBuildEnv] = useState<BuildEnvironmentResponse | null>(null);
   const [buildResult, setBuildResult] = useState<BuildResult | null>(null);
@@ -292,20 +297,6 @@ export const App: React.FC = () => {
     logMessage(`Novo projeto '${snap.project.metadata.name}' criado para ${payload.board_id}.`);
   };
 
-  const handleOpenProjectFile = async (file: File) => {
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const snap = await ideApi.openProjectJson(parsed);
-      setWorkspace(snap);
-      setActiveGraphId("setup");
-      setSelection({ kind: "project" });
-      logMessage(`Projeto '${file.name}' carregado com sucesso.`);
-    } catch (err) {
-      logMessage(`Erro ao abrir projeto: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
-
   const handleExportProject = async () => {
     const data = await ideApi.exportProjectJson();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -363,7 +354,7 @@ export const App: React.FC = () => {
         workspace={workspace}
         building={building}
         onNewProject={() => setNewModalOpen(true)}
-        onOpenProjectFile={(f) => void handleOpenProjectFile(f)}
+        onOpenProjectModal={() => setOpenEspModalOpen(true)}
         onExportProject={() => void handleExportProject()}
         onOpenPackages={() => setPkgModalOpen(true)}
         onCompile={() => void handleCompile()}
@@ -476,6 +467,25 @@ export const App: React.FC = () => {
         open={newModalOpen}
         onClose={() => setNewModalOpen(false)}
         onCreate={handleCreateProject}
+      />
+
+      <OpenEspProjectModal
+        open={openEspModalOpen}
+        onClose={() => setOpenEspModalOpen(false)}
+        onImported={(snap, rep) => {
+          setWorkspace(snap);
+          setActiveGraphId("setup");
+          setActiveTab("blocks");
+          setSelection({ kind: "board" });
+          logMessage(
+            `Projeto ESP '${rep.project_name}' aberto (${rep.source_format}) — placa ${rep.detected_board_id}, ${rep.detected_pins.length} GPIO(s).`
+          );
+        }}
+        onExportedFolder={(info) => {
+          logMessage(
+            `Projeto PlatformIO gerado em '${info.exported_dir}' (${info.files.join(", ")}).`
+          );
+        }}
       />
 
       <PackageManagerModal

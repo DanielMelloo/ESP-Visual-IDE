@@ -479,6 +479,26 @@ export interface SerialStatus {
   lines: SerialLogLine[];
 }
 
+export interface EspImportReport {
+  source_path: string;
+  source_format: string;
+  project_name: string;
+  detected_board_id: string;
+  detected_mcu_id: string;
+  detected_framework: string;
+  detected_pins: number[];
+  detected_variables: string[];
+  setup_blocks_count: number;
+  loop_blocks_count: number;
+  unmapped_lines: string[];
+  warnings: string[];
+}
+
+export interface ImportEspResponse {
+  workspace: WorkspaceSnapshot;
+  report: EspImportReport;
+}
+
 export type SelectionTarget =
   | { kind: "project" }
   | { kind: "board" }

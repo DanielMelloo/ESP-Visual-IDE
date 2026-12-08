@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React from "react";
 import {
   Cpu,
   Download,
@@ -18,7 +18,7 @@ interface TopBarProps {
   workspace: WorkspaceSnapshot;
   building: boolean;
   onNewProject: () => void;
-  onOpenProjectFile: (file: File) => void;
+  onOpenProjectModal: () => void;
   onExportProject: () => void;
   onOpenPackages: () => void;
   onCompile: () => void;
@@ -31,7 +31,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   workspace,
   building,
   onNewProject,
-  onOpenProjectFile,
+  onOpenProjectModal,
   onExportProject,
   onOpenPackages,
   onCompile,
@@ -39,7 +39,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSerial,
   onSelectBoard,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { project, board, validation, packages_count } = workspace;
 
   return (
@@ -124,23 +123,12 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           className="btn-ghost"
-          onClick={() => fileInputRef.current?.click()}
-          title="Abrir arquivo .espide.json"
+          onClick={onOpenProjectModal}
+          title="Abrir projeto ESP existente (PlatformIO / Arduino .ino / .espide.json) ou gerar pasta"
         >
           <FolderOpen size={15} />
-          <span>Abrir</span>
+          <span>Abrir / Gerar ESP</span>
         </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,.espide.json"
-          style={{ display: "none" }}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onOpenProjectFile(file);
-            e.target.value = "";
-          }}
-        />
 
         <button className="btn-ghost" onClick={onExportProject} title="Exportar .espide.json">
           <Download size={15} />

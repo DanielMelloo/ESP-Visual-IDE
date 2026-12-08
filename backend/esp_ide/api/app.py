@@ -34,12 +34,21 @@ from esp_ide.build.platformio import (
 )
 from esp_ide.build.serial_monitor import SerialMonitorManager, SerialStatus
 from esp_ide.codegen import CodegenResult
-from esp_ide.codegen.cpp_generator import export_platformio_zip_bytes, generate_cpp_project
+from esp_ide.codegen.cpp_generator import (
+    export_platformio_zip_bytes,
+    generate_cpp_project,
+    materialize_codegen_to_dir,
+)
 from esp_ide.codegen.ir import ProgramIR
 from esp_ide.codegen.ir_builder import build_program_ir
 from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.hardware.registry import HardwareRegistry
+from esp_ide.importers.esp_project import (
+    EspImportReport,
+    EspProjectImportError,
+    import_existing_esp_project,
+)
 from esp_ide.importers.kicad_sym import KiCadImportError, import_kicad_sym_as_package
 from esp_ide.packages.loader import PackageLoadError, PackageManager
 from esp_ide.packages.models import LoadedPackage
@@ -195,6 +204,21 @@ class UpdateWireRequest(BaseModel):
     net_label: str | None = None
     wire_kind: str | None = None
     notes: str | None = None
+
+
+class ImportEspPathRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    prefer_espide_json: bool = True
+
+
+class ImportEspResponse(BaseModel):
+    workspace: WorkspaceSnapshot
+    report: EspImportReport
+
+
+class ExportEspFolderRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    include_espide_json: bool = True
 
 
 class IdeRuntime:
@@ -875,6 +899,63 @@ def create_app(
     @app.get("/api/project/export")
     def export_project() -> JSONResponse:
         return JSONResponse(content=runtime.project.model_dump(mode="json"))
+
+    @app.post("/api/project/import-esp", response_model=ImportEspResponse)
+    def import_esp_from_path(payload: ImportEspPathRequest) -> ImportEspResponse:
+        try:
+            proj, report = import_existing_esp_project(
+                Path(payload.path),
+                runtime.hardware_registry,
+                prefer_espide_json=payload.prefer_espide_json,
+            )
+        except EspProjectImportError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        runtime.project = proj
+        runtime.project_file_path = (
+            Path(report.source_path) if report.source_format == "espide_json" else None
+        )
+        return ImportEspResponse(workspace=runtime.snapshot(), report=report)
+
+    @app.post("/api/project/import-esp-upload", response_model=ImportEspResponse)
+    async def import_esp_upload(file: UploadFile = File(...)) -> ImportEspResponse:
+        filename = file.filename or "sketch.ino"
+        data = await file.read()
+        with tempfile.TemporaryDirectory() as tmp:
+            temp_path = Path(tmp) / filename
+            temp_path.write_bytes(data)
+            try:
+                proj, report = import_existing_esp_project(
+                    temp_path,
+                    runtime.hardware_registry,
+                    prefer_espide_json=True,
+                )
+            except EspProjectImportError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            report.source_path = filename
+        runtime.project = proj
+        runtime.project_file_path = None
+        return ImportEspResponse(workspace=runtime.snapshot(), report=report)
+
+    @app.post("/api/project/export-esp-folder")
+    def export_esp_folder(payload: ExportEspFolderRequest) -> dict[str, Any]:
+        preview = runtime.generate_firmware()
+        target_dir = materialize_codegen_to_dir(preview.codegen, Path(payload.path))
+        espide_path: str | None = None
+        if payload.include_espide_json:
+            slug = "".join(
+                ch.lower() if ch.isalnum() else "-" for ch in runtime.project.metadata.name
+            ).strip("-")
+            saved = save_project_file(
+                runtime.project, target_dir / f"{slug or 'projeto'}.espide.json"
+            )
+            espide_path = str(saved)
+            runtime.project_file_path = saved
+        return {
+            "exported_dir": str(target_dir),
+            "files": [f.path for f in preview.codegen.files],
+            "espide_json_path": espide_path,
+            "valid": preview.valid,
+        }
 
     # --- Phase 3: IR/AST, C++ Codegen, PlatformIO Build & Serial Monitor ---
 

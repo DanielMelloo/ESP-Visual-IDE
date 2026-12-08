@@ -103,7 +103,7 @@ BUILTIN_BLOCKS: list[BlockDefinition] = [
         allowed_graphs=["loop"],
         ports=[_exec_out("exec_out", "Executar")],
     ),
-    # --- HARDWARE / GPIO REFERENCES ---
+    # --- HARDWARE / GPIO & COMPONENT REFERENCES ---
     BlockDefinition(
         type="hardware.gpio_ref",
         title="Referência de GPIO",
@@ -118,6 +118,31 @@ BUILTIN_BLOCKS: list[BlockDefinition] = [
                 default=2,
                 required=True,
                 help_text="Pino lógico da placa que será referenciado por outros blocos.",
+            )
+        ],
+    ),
+    BlockDefinition(
+        type="hardware.component_ref",
+        title="Referência de Componente",
+        category=BlockCategory.HARDWARE,
+        description="Fornece uma referência tipada (component_ref) para um componente físico associado no projeto/esquema.",
+        ports=[
+            PortDefinition(
+                id="component",
+                label="Componente",
+                direction=PortDirection.OUTPUT,
+                kind=PortKind.COMPONENT_REF,
+                multiple=True,
+            )
+        ],
+        properties=[
+            PropertyDefinition(
+                key="component_instance_id",
+                label="Instância de Componente",
+                kind="string",
+                default="",
+                required=True,
+                help_text="ID da instância do componente no projeto (ex.: comp_led1).",
             )
         ],
     ),

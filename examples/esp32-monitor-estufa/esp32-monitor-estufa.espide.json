@@ -1,0 +1,956 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "name": "ESP32 Monitor de Estufa",
+    "description": "Projeto de referencia ESP32 gerado pelo ESP Visual IDE: DHT22 + Umidade do Solo ADC1 + Ventilador PWM + LED de status.",
+    "author": "",
+    "created_at": "2026-12-08T20:04:50.462929+00:00",
+    "updated_at": "2026-12-08T20:04:50.470288+00:00"
+  },
+  "board": {
+    "board_id": "doit.esp32-devkit-v1-30pin",
+    "mcu_id": "espressif.esp32-wroom-32",
+    "package_id": "espressif.esp32-devkit-v1",
+    "framework": "arduino"
+  },
+  "features": {
+    "wifi_enabled": false,
+    "bluetooth_enabled": false,
+    "serial_console_enabled": true
+  },
+  "gpios": {
+    "1": {
+      "gpio": 1,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "2": {
+      "gpio": 2,
+      "alias": "LED_STATUS",
+      "mode": "digital_out",
+      "initial_state": "low",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [
+        "setup:s_led_ref",
+        "setup:s_led_cfg",
+        "loop:l_led_on",
+        "loop:l_led_off"
+      ],
+      "schematic_ref": null,
+      "notes": "LED azul onboard de heartbeat"
+    },
+    "3": {
+      "gpio": 3,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "4": {
+      "gpio": 4,
+      "alias": "DHT22_DATA",
+      "mode": "digital_in",
+      "initial_state": "floating",
+      "pull": "pull_up",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [
+        "comp_dht1"
+      ],
+      "block_ids": [
+        "setup:s_dht_ref",
+        "setup:s_dht_init",
+        "loop:l_dht_t"
+      ],
+      "schematic_ref": "DHT22_DATA",
+      "notes": "Barramento DATA do sensor DHT22"
+    },
+    "5": {
+      "gpio": 5,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "12": {
+      "gpio": 12,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "13": {
+      "gpio": 13,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "14": {
+      "gpio": 14,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "15": {
+      "gpio": 15,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "16": {
+      "gpio": 16,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "17": {
+      "gpio": 17,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "18": {
+      "gpio": 18,
+      "alias": "VENTILADOR_PWM",
+      "mode": "pwm",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": 5000,
+      "pwm_resolution_bits": 8,
+      "component_ids": [],
+      "block_ids": [
+        "loop:l_pwm"
+      ],
+      "schematic_ref": null,
+      "notes": "Saida PWM para controle do ventilador"
+    },
+    "19": {
+      "gpio": 19,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "21": {
+      "gpio": 21,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "22": {
+      "gpio": 22,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "23": {
+      "gpio": 23,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "25": {
+      "gpio": 25,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "26": {
+      "gpio": 26,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "27": {
+      "gpio": 27,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "32": {
+      "gpio": 32,
+      "alias": "SOLO_ADC1",
+      "mode": "adc",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [
+        "comp_pot1"
+      ],
+      "block_ids": [
+        "loop:l_adc"
+      ],
+      "schematic_ref": "SOLO_ADC1",
+      "notes": "Sensor analogico de umidade do solo (ADC1 compativel com Wi-Fi)"
+    },
+    "33": {
+      "gpio": 33,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "34": {
+      "gpio": 34,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "35": {
+      "gpio": 35,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "36": {
+      "gpio": 36,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    },
+    "39": {
+      "gpio": 39,
+      "alias": "",
+      "mode": "unassigned",
+      "initial_state": "floating",
+      "pull": "none",
+      "pwm_frequency_hz": null,
+      "pwm_resolution_bits": null,
+      "component_ids": [],
+      "block_ids": [],
+      "schematic_ref": null,
+      "notes": ""
+    }
+  },
+  "variables": [
+    {
+      "id": "var_intervalo",
+      "name": "intervalo_leitura_ms",
+      "data_type": "int",
+      "initial_value": 2000,
+      "is_const": false,
+      "notes": "Periodo entre ciclos de leitura (ms)"
+    },
+    {
+      "id": "var_temp",
+      "name": "temperatura_c",
+      "data_type": "float",
+      "initial_value": 0.0,
+      "is_const": false,
+      "notes": "Ultima temperatura lida do DHT22"
+    },
+    {
+      "id": "var_solo",
+      "name": "umidade_solo",
+      "data_type": "int",
+      "initial_value": 0,
+      "is_const": false,
+      "notes": "Leitura ADC 12 bits (0-4095)"
+    },
+    {
+      "id": "var_lim",
+      "name": "limite_temp_c",
+      "data_type": "float",
+      "initial_value": 28.0,
+      "is_const": true,
+      "notes": "Limiar de acionamento do ventilador"
+    }
+  ],
+  "components": [
+    {
+      "id": "comp_dht1",
+      "component_id": "aosong.dht22",
+      "name": "DHT22 Estufa",
+      "gpio_bindings": {
+        "data": 4
+      },
+      "notes": ""
+    },
+    {
+      "id": "comp_pot1",
+      "component_id": "generic.potentiometer-10k",
+      "name": "Sensor Solo (ADC1)",
+      "gpio_bindings": {
+        "wiper": 32
+      },
+      "notes": ""
+    }
+  ],
+  "modules": [],
+  "graphs": {
+    "setup": {
+      "id": "setup",
+      "name": "Setup",
+      "kind": "setup",
+      "nodes": [
+        {
+          "id": "s_entry",
+          "type": "entry.setup",
+          "label": null,
+          "properties": {},
+          "position": {
+            "x": 40.0,
+            "y": 120.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "s_serial",
+          "type": "comm.serial_begin",
+          "label": null,
+          "properties": {
+            "baud_rate": "115200"
+          },
+          "position": {
+            "x": 270.0,
+            "y": 110.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "s_led_ref",
+          "type": "hardware.gpio_ref",
+          "label": null,
+          "properties": {
+            "gpio": 2
+          },
+          "position": {
+            "x": 270.0,
+            "y": 260.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "s_led_cfg",
+          "type": "gpio.configure",
+          "label": null,
+          "properties": {
+            "mode": "digital_out"
+          },
+          "position": {
+            "x": 520.0,
+            "y": 110.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "s_dht_ref",
+          "type": "hardware.gpio_ref",
+          "label": null,
+          "properties": {
+            "gpio": 4
+          },
+          "position": {
+            "x": 520.0,
+            "y": 260.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "s_dht_init",
+          "type": "module.dht.begin",
+          "label": null,
+          "properties": {
+            "gpio": 4,
+            "sensor_type": "DHT22"
+          },
+          "position": {
+            "x": 780.0,
+            "y": 110.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "s_banner",
+          "type": "comm.serial_print",
+          "label": null,
+          "properties": {
+            "text": "Monitor de Estufa ESP32 iniciado!",
+            "newline": true
+          },
+          "position": {
+            "x": 1050.0,
+            "y": 110.0
+          },
+          "comment": ""
+        }
+      ],
+      "edges": [
+        {
+          "id": "es1",
+          "source_node": "s_entry",
+          "source_port": "exec_out",
+          "target_node": "s_serial",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "es2",
+          "source_node": "s_serial",
+          "source_port": "exec_out",
+          "target_node": "s_led_cfg",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "esg1",
+          "source_node": "s_led_ref",
+          "source_port": "gpio",
+          "target_node": "s_led_cfg",
+          "target_port": "gpio",
+          "kind": "gpio_ref"
+        },
+        {
+          "id": "es3",
+          "source_node": "s_led_cfg",
+          "source_port": "exec_out",
+          "target_node": "s_dht_init",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "esg2",
+          "source_node": "s_dht_ref",
+          "source_port": "gpio",
+          "target_node": "s_dht_init",
+          "target_port": "gpio",
+          "kind": "gpio_ref"
+        },
+        {
+          "id": "es4",
+          "source_node": "s_dht_init",
+          "source_port": "exec_out",
+          "target_node": "s_banner",
+          "target_port": "exec_in",
+          "kind": "exec"
+        }
+      ]
+    },
+    "loop": {
+      "id": "loop",
+      "name": "Loop",
+      "kind": "loop",
+      "nodes": [
+        {
+          "id": "l_entry",
+          "type": "entry.loop",
+          "label": null,
+          "properties": {},
+          "position": {
+            "x": 30.0,
+            "y": 100.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_led_on",
+          "type": "gpio.digital_write",
+          "label": null,
+          "properties": {
+            "gpio": 2,
+            "level": "HIGH"
+          },
+          "position": {
+            "x": 240.0,
+            "y": 90.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_dht_t",
+          "type": "module.dht.read_temp",
+          "label": null,
+          "properties": {
+            "gpio": 4,
+            "sensor_type": "DHT22"
+          },
+          "position": {
+            "x": 240.0,
+            "y": 260.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_set_t",
+          "type": "data.var_set",
+          "label": null,
+          "properties": {
+            "variable_id": "var_temp"
+          },
+          "position": {
+            "x": 500.0,
+            "y": 90.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_adc",
+          "type": "gpio.analog_read",
+          "label": null,
+          "properties": {
+            "gpio": 32
+          },
+          "position": {
+            "x": 500.0,
+            "y": 260.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_set_s",
+          "type": "data.var_set",
+          "label": null,
+          "properties": {
+            "variable_id": "var_solo"
+          },
+          "position": {
+            "x": 760.0,
+            "y": 90.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_get_t",
+          "type": "data.var_get",
+          "label": null,
+          "properties": {
+            "variable_id": "var_temp"
+          },
+          "position": {
+            "x": 760.0,
+            "y": 260.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_print_t",
+          "type": "comm.serial_print",
+          "label": null,
+          "properties": {
+            "newline": true
+          },
+          "position": {
+            "x": 1020.0,
+            "y": 90.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_pwm",
+          "type": "gpio.pwm_write",
+          "label": null,
+          "properties": {
+            "gpio": 18,
+            "duty": 180
+          },
+          "position": {
+            "x": 1280.0,
+            "y": 90.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_led_off",
+          "type": "gpio.digital_write",
+          "label": null,
+          "properties": {
+            "gpio": 2,
+            "level": "LOW"
+          },
+          "position": {
+            "x": 1540.0,
+            "y": 90.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_get_int",
+          "type": "data.var_get",
+          "label": null,
+          "properties": {
+            "variable_id": "var_intervalo"
+          },
+          "position": {
+            "x": 1540.0,
+            "y": 260.0
+          },
+          "comment": ""
+        },
+        {
+          "id": "l_delay",
+          "type": "time.delay",
+          "label": null,
+          "properties": {
+            "ms": 2000
+          },
+          "position": {
+            "x": 1800.0,
+            "y": 90.0
+          },
+          "comment": ""
+        }
+      ],
+      "edges": [
+        {
+          "id": "el1",
+          "source_node": "l_entry",
+          "source_port": "exec_out",
+          "target_node": "l_led_on",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "el2",
+          "source_node": "l_led_on",
+          "source_port": "exec_out",
+          "target_node": "l_set_t",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "ed1",
+          "source_node": "l_dht_t",
+          "source_port": "temp",
+          "target_node": "l_set_t",
+          "target_port": "value",
+          "kind": "data"
+        },
+        {
+          "id": "el3",
+          "source_node": "l_set_t",
+          "source_port": "exec_out",
+          "target_node": "l_set_s",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "ed2",
+          "source_node": "l_adc",
+          "source_port": "value",
+          "target_node": "l_set_s",
+          "target_port": "value",
+          "kind": "data"
+        },
+        {
+          "id": "el4",
+          "source_node": "l_set_s",
+          "source_port": "exec_out",
+          "target_node": "l_print_t",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "ed3",
+          "source_node": "l_get_t",
+          "source_port": "value",
+          "target_node": "l_print_t",
+          "target_port": "message",
+          "kind": "data"
+        },
+        {
+          "id": "el5",
+          "source_node": "l_print_t",
+          "source_port": "exec_out",
+          "target_node": "l_pwm",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "el6",
+          "source_node": "l_pwm",
+          "source_port": "exec_out",
+          "target_node": "l_led_off",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "el7",
+          "source_node": "l_led_off",
+          "source_port": "exec_out",
+          "target_node": "l_delay",
+          "target_port": "exec_in",
+          "kind": "exec"
+        },
+        {
+          "id": "ed4",
+          "source_node": "l_get_int",
+          "source_port": "value",
+          "target_node": "l_delay",
+          "target_port": "ms",
+          "kind": "data"
+        }
+      ]
+    },
+    "events": [],
+    "interrupts": [],
+    "timers": [],
+    "functions": []
+  },
+  "schematic": {
+    "nodes": [
+      {
+        "id": "sch_board",
+        "kind": "board",
+        "label": "DOIT ESP32 DEVKIT V1",
+        "component_instance_id": null,
+        "voltage_v": null,
+        "position": {
+          "x": 30.0,
+          "y": 50.0
+        }
+      },
+      {
+        "id": "sch_dht1",
+        "kind": "component",
+        "label": "DHT22 Estufa",
+        "component_instance_id": "comp_dht1",
+        "voltage_v": null,
+        "position": {
+          "x": 390.0,
+          "y": 80.0
+        }
+      },
+      {
+        "id": "sch_pot1",
+        "kind": "component",
+        "label": "Sensor Solo (ADC1)",
+        "component_instance_id": "comp_pot1",
+        "voltage_v": null,
+        "position": {
+          "x": 390.0,
+          "y": 270.0
+        }
+      },
+      {
+        "id": "sch_3v3",
+        "kind": "power_rail",
+        "label": "3V3 (3.3V)",
+        "component_instance_id": null,
+        "voltage_v": 3.3,
+        "position": {
+          "x": 700.0,
+          "y": 70.0
+        }
+      },
+      {
+        "id": "sch_gnd",
+        "kind": "gnd_rail",
+        "label": "GND (0V)",
+        "component_instance_id": null,
+        "voltage_v": 0.0,
+        "position": {
+          "x": 700.0,
+          "y": 220.0
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from_node": "sch_dht1",
+        "from_terminal": "vcc",
+        "to_node": "sch_3v3",
+        "to_terminal": "out",
+        "wire_kind": "power",
+        "net_label": "3V3",
+        "physical_verified": true,
+        "notes": ""
+      },
+      {
+        "id": "w2",
+        "from_node": "sch_dht1",
+        "from_terminal": "data",
+        "to_node": "sch_board",
+        "to_terminal": "gpio:4",
+        "wire_kind": "signal",
+        "net_label": "DHT22_DATA",
+        "physical_verified": true,
+        "notes": ""
+      },
+      {
+        "id": "w3",
+        "from_node": "sch_dht1",
+        "from_terminal": "gnd",
+        "to_node": "sch_gnd",
+        "to_terminal": "gnd",
+        "wire_kind": "gnd",
+        "net_label": "GND",
+        "physical_verified": true,
+        "notes": ""
+      },
+      {
+        "id": "w4",
+        "from_node": "sch_pot1",
+        "from_terminal": "vcc",
+        "to_node": "sch_3v3",
+        "to_terminal": "out",
+        "wire_kind": "power",
+        "net_label": "3V3",
+        "physical_verified": true,
+        "notes": ""
+      },
+      {
+        "id": "w5",
+        "from_node": "sch_pot1",
+        "from_terminal": "wiper",
+        "to_node": "sch_board",
+        "to_terminal": "gpio:32",
+        "wire_kind": "signal",
+        "net_label": "SOLO_ADC1",
+        "physical_verified": true,
+        "notes": ""
+      },
+      {
+        "id": "w6",
+        "from_node": "sch_pot1",
+        "from_terminal": "gnd",
+        "to_node": "sch_gnd",
+        "to_terminal": "gnd",
+        "wire_kind": "gnd",
+        "net_label": "GND",
+        "physical_verified": true,
+        "notes": ""
+      }
+    ]
+  }
+}

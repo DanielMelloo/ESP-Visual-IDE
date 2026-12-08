@@ -14,7 +14,13 @@ Ambiente desktop de desenvolvimento visual para sistemas embarcados, orientado �
   - **Adaptadores de Bibliotecas** (`packages/esp-visual-sensor-adapters/`): mapeamento declarativo C++ ↔ blocos na categoria **Módulos** (**DHT22** e **Wi-Fi**) com injeção automática de `#include`, instâncias globais e `lib_deps`.
   - **Suporte Multi-Placa desacoplado do núcleo**: **ESP32 DevKit V1 (30 pinos)**, **ESP32-S3-DevKitC-1** e **NodeMCU 1.0 (ESP8266 ESP-12E)**.
   - **Importador KiCad (`.kicad_sym`)**: extração automática de símbolos e pinos preservando origem e marcação `unverified`/`untrusted` até revisão humana.
-  - **Exportação comunitária de pacotes (`.zip`)** diretamente pelo Gerenciador de Pacotes.
+  - **Abrir Projetos ESP Existentes**: importe pastas **PlatformIO** (`platformio.ini` + `src/main.cpp`), sketches **Arduino (`.ino`)** ou arquivos `.zip` diretamente para a IDE visual (reconstruindo placa, GPIOs, variáveis e blocos `Setup`/`Loop` com validação imediata).
+  - **Exportação comunitária de pacotes (`.zip`)** e geração de pasta PlatformIO no disco diretamente pela interface.
+
+## Projetos de Exemplo Incluídos (`examples/`)
+
+- [examples/esp32-monitor-estufa/](file:///d:/Progs/ESP%20Visual%20Code/examples/esp32-monitor-estufa/): projeto ESP32 completo gerado pelo ESP Visual IDE (`platformio.ini`, `include/pins.h`, `src/main.cpp` e `esp32-monitor-estufa.espide.json`) com DHT22, leitura analógica ADC1 (GPIO32), ventilador PWM (GPIO18) e LED de status (GPIO2).
+- [examples/arduino-blink-esp32/arduino-blink-esp32.ino](file:///d:/Progs/ESP%20Visual%20Code/examples/arduino-blink-esp32/arduino-blink-esp32.ino): sketch Arduino puro para testar a abertura de projetos ESP existentes sem `.espide.json`.
 
 ## Como Executar
 

@@ -9,6 +9,7 @@ import type {
   DataType,
   GpioConfig,
   GraphEdge,
+  ImportEspResponse,
   LoadedPackage,
   ProjectFeatures,
   SchematicNode,
@@ -149,6 +150,34 @@ export const ideApi = {
       body: JSON.stringify(jsonData),
     }),
   exportProjectJson: () => request<unknown>("/api/project/export"),
+  importEspPath: (path: string, prefer_espide_json = true) =>
+    request<ImportEspResponse>("/api/project/import-esp", {
+      method: "POST",
+      body: JSON.stringify({ path, prefer_espide_json }),
+    }),
+  importEspUpload: async (file: File): Promise<ImportEspResponse> => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/project/import-esp-upload", {
+      method: "POST",
+      body: form,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body?.detail || `Erro HTTP ${res.status}`);
+    }
+    return (await res.json()) as ImportEspResponse;
+  },
+  exportEspFolder: (path: string, include_espide_json = true) =>
+    request<{
+      exported_dir: string;
+      files: string[];
+      espide_json_path?: string | null;
+      valid: boolean;
+    }>("/api/project/export-esp-folder", {
+      method: "POST",
+      body: JSON.stringify({ path, include_espide_json }),
+    }),
 
   // Phase 3: Codegen, Build & Serial Monitor
   generateCode: () => request<CodegenPreviewResponse>("/api/codegen/generate"),
