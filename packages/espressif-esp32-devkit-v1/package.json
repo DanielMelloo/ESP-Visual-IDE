@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.esp32-devkit-v1",
+  "name": "Espressif ESP32 DevKit V1 (30 pinos)",
+  "version": "1.0.0",
+  "kind": "hardware",
+  "author": "ESP Visual IDE",
+  "description": "Pacote oficial da Fase 1 contendo a definição de silício do ESP32-WROOM-32 e o pinout físico da placa DOIT ESP32 DEVKIT V1 (30 pinos).",
+  "compatibility": {
+    "ide_version": ">=0.1.0",
+    "frameworks": ["arduino"],
+    "mcu_families": ["ESP32"]
+  },
+  "contents": {
+    "mcus": ["mcus/esp32-wroom-32.json"],
+    "boards": ["boards/esp32-devkit-v1-30pin.json"],
+    "components": [],
+    "adapters": []
+  },
+  "provenance": {
+    "source": "Espressif ESP32 Series Datasheet v4.8 & ESP32-WROOM-32 Datasheet v3.4",
+    "source_url": "https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf",
+    "version": "4.8",
+    "verification_status": "confirmed",
+    "notes": "Dados revisados para a variante de 30 pinos do DOIT ESP32 DEVKIT V1."
+  }
+}

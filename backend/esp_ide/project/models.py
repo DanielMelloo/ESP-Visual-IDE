@@ -1,0 +1,153 @@
+"""Structured, canvas-independent project model (versioned JSON)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+from pydantic import BaseModel, Field
+
+
+class GpioMode(str, Enum):
+    UNASSIGNED = "unassigned"
+    DIGITAL_IN = "digital_in"
+    DIGITAL_OUT = "digital_out"
+    PWM = "pwm"
+    ADC = "adc"
+    DAC = "dac"
+    I2C_SDA = "i2c_sda"
+    I2C_SCL = "i2c_scl"
+    SPI_MOSI = "spi_mosi"
+    SPI_MISO = "spi_miso"
+    SPI_SCK = "spi_sck"
+    SPI_CS = "spi_cs"
+    UART_TX = "uart_tx"
+    UART_RX = "uart_rx"
+    TOUCH = "touch"
+    INTERRUPT = "interrupt"
+
+
+class PullMode(str, Enum):
+    NONE = "none"
+    PULL_UP = "pull_up"
+    PULL_DOWN = "pull_down"
+
+
+class InitialState(str, Enum):
+    LOW = "low"
+    HIGH = "high"
+    FLOATING = "floating"
+
+
+class GpioConfig(BaseModel):
+    """Per-GPIO configuration stored in the project and indexed centrally."""
+
+    gpio: int = Field(..., ge=0)
+    alias: str = ""
+    mode: GpioMode = GpioMode.UNASSIGNED
+    initial_state: InitialState = InitialState.FLOATING
+    pull: PullMode = PullMode.NONE
+    pwm_frequency_hz: int | None = Field(default=None, ge=1, le=40_000_000)
+    pwm_resolution_bits: int | None = Field(default=None, ge=1, le=16)
+    component_ids: list[str] = Field(default_factory=list)
+    block_ids: list[str] = Field(default_factory=list)
+    schematic_ref: str | None = None
+    notes: str = ""
+
+
+class ProjectBoardRef(BaseModel):
+    board_id: str
+    mcu_id: str
+    package_id: str
+    framework: str = "arduino"
+
+
+class ProjectComponentInstance(BaseModel):
+    id: str
+    component_id: str
+    name: str
+    gpio_bindings: dict[str, int] = Field(default_factory=dict)
+    notes: str = ""
+
+
+class GraphContainer(BaseModel):
+    """Canvas-independent logical graph container (populated in Phase 2)."""
+
+    id: str
+    name: str
+    kind: str = Field(..., description="setup, loop, event, interrupt, timer, function")
+    nodes: list[dict[str, Any]] = Field(default_factory=list)
+    edges: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ProjectGraphs(BaseModel):
+    setup: GraphContainer = Field(
+        default_factory=lambda: GraphContainer(id="setup", name="Setup", kind="setup")
+    )
+    loop: GraphContainer = Field(
+        default_factory=lambda: GraphContainer(id="loop", name="Loop", kind="loop")
+    )
+    events: list[GraphContainer] = Field(default_factory=list)
+    interrupts: list[GraphContainer] = Field(default_factory=list)
+    timers: list[GraphContainer] = Field(default_factory=list)
+    functions: list[GraphContainer] = Field(default_factory=list)
+
+
+class SchematicModel(BaseModel):
+    """Structured schematic representation (populated in Phase 4)."""
+
+    nodes: list[dict[str, Any]] = Field(default_factory=list)
+    wires: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ProjectFeatures(BaseModel):
+    """Project-level hardware features that influence validation (e.g., Wi-Fi vs ADC2)."""
+
+    wifi_enabled: bool = False
+    bluetooth_enabled: bool = False
+    serial_console_enabled: bool = True
+
+
+class ProjectMetadata(BaseModel):
+    name: str = "Novo Projeto ESP32"
+    description: str = ""
+    author: str = ""
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class ProjectModel(BaseModel):
+    """Root portable project schema (.espide.json)."""
+
+    schema_version: str = Field(default="1.0.0")
+    metadata: ProjectMetadata = Field(default_factory=ProjectMetadata)
+    board: ProjectBoardRef
+    features: ProjectFeatures = Field(default_factory=ProjectFeatures)
+    gpios: dict[str, GpioConfig] = Field(
+        default_factory=dict,
+        description="Map of stringified logical GPIO number -> GpioConfig.",
+    )
+    components: list[ProjectComponentInstance] = Field(default_factory=list)
+    modules: list[str] = Field(default_factory=list)
+    graphs: ProjectGraphs = Field(default_factory=ProjectGraphs)
+    schematic: SchematicModel = Field(default_factory=SchematicModel)
+
+    def get_gpio_config(self, gpio_number: int) -> GpioConfig | None:
+        return self.gpios.get(str(gpio_number))
+
+    def set_gpio_config(self, config: GpioConfig) -> None:
+        self.gpios[str(config.gpio)] = config
+        self.metadata.updated_at = datetime.now(timezone.utc).isoformat()
+
+
+class ProjectTreeNode(BaseModel):
+    """Node in the PRD Section 5 project tree."""
+
+    id: str
+    label: str
+    kind: str
+    subtitle: str | None = None
+    badge: str | None = None
+    severity: str | None = Field(default=None, description="error, warning, info, or None")
+    target_id: str | None = None
+    children: list[ProjectTreeNode] = Field(default_factory=list)

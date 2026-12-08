@@ -1,0 +1,364 @@
+{
+  "schema_version": "1.0.0",
+  "id": "espressif.esp32-wroom-32",
+  "family": "ESP32",
+  "model": "ESP32-WROOM-32 (ESP32-D0WDQ6)",
+  "manufacturer": "Espressif Systems",
+  "architecture": "Xtensa Dual-Core 32-bit LX6",
+  "clock_mhz": 240,
+  "flash_mb": 4.0,
+  "sram_kb": 520,
+  "electrical_limits": {
+    "logic_voltage_v": 3.3,
+    "min_input_voltage_v": -0.3,
+    "max_input_voltage_v": 3.6,
+    "recommended_gpio_current_ma": 12.0,
+    "absolute_max_gpio_current_ma": 40.0,
+    "total_gpio_current_max_ma": 1200.0,
+    "notes": "Pinos GPIO do ESP32 NÃO são tolerantes a 5V. Corrente típica segura de saída: 12 mA (até 20 mA em drive strength padrão; 40 mA máximo absoluto)."
+  },
+  "peripherals": {
+    "uart_count": 3,
+    "spi_count": 4,
+    "i2c_count": 2,
+    "pwm_channels": 16,
+    "adc_resolution_bits": 12,
+    "dac_channels": 2,
+    "touch_channels": 10,
+    "wifi": true,
+    "bluetooth": true
+  },
+  "gpios": [
+    {
+      "gpio": 0,
+      "name": "GPIO0",
+      "aliases": ["ADC2_CH1", "TOUCH1", "RTC_GPIO11", "BOOT"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["strapping", "boot_glitch_pwm", "adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH1",
+      "touch_channel": "TOUCH1",
+      "rtc_gpio": "RTC_GPIO11",
+      "default_function": "BOOT strapping",
+      "notes": "Nível LOW no reset coloca o ESP32 em modo download/gravação. Emite clock/PWM breve no boot."
+    },
+    {
+      "gpio": 1,
+      "name": "GPIO1",
+      "aliases": ["U0TXD", "TX0"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "uart", "i2c", "spi", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["uart0_console"],
+      "default_function": "UART0 TX (USB Serial)",
+      "notes": "Transmissão serial USB/debug. Emite log de boot em 115200 bps."
+    },
+    {
+      "gpio": 2,
+      "name": "GPIO2",
+      "aliases": ["ADC2_CH2", "TOUCH2", "RTC_GPIO12", "HSPIWP"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["strapping", "adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH2",
+      "touch_channel": "TOUCH2",
+      "rtc_gpio": "RTC_GPIO12",
+      "default_function": "Strapping / Onboard LED",
+      "notes": "Deve ficar flutuando ou em LOW durante gravação serial; PULL-UP externo pode impedir upload."
+    },
+    {
+      "gpio": 3,
+      "name": "GPIO3",
+      "aliases": ["U0RXD", "RX0"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "uart", "i2c", "spi", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["uart0_console"],
+      "default_function": "UART0 RX (USB Serial)",
+      "notes": "Recepção serial USB/debug. Fica em nível HIGH durante o boot."
+    },
+    {
+      "gpio": 4,
+      "name": "GPIO4",
+      "aliases": ["ADC2_CH0", "TOUCH0", "RTC_GPIO10", "HSPIHD"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH0",
+      "touch_channel": "TOUCH0",
+      "rtc_gpio": "RTC_GPIO10",
+      "notes": "GPIO de uso geral; ADC2 indisponível com Wi-Fi ativo."
+    },
+    {
+      "gpio": 5,
+      "name": "GPIO5",
+      "aliases": ["VSPICS0", "HS1_DATA6"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["strapping", "boot_glitch_pwm"],
+      "default_function": "VSPI CS0",
+      "notes": "Pino de strapping (timing de SDIO slave) e emite sinal PWM breve no boot."
+    },
+    {
+      "gpio": 6,
+      "name": "GPIO6",
+      "aliases": ["SCK/CLK", "SPI_FLASH_CLK"],
+      "capabilities": [],
+      "restrictions": ["flash_reserved"],
+      "default_function": "SPI Flash CLK",
+      "notes": "Conectado à Flash SPI interna do módulo ESP32-WROOM-32. Não utilizar."
+    },
+    {
+      "gpio": 7,
+      "name": "GPIO7",
+      "aliases": ["SDO/SD0", "SPI_FLASH_D0"],
+      "capabilities": [],
+      "restrictions": ["flash_reserved"],
+      "default_function": "SPI Flash D0",
+      "notes": "Conectado à Flash SPI interna do módulo ESP32-WROOM-32. Não utilizar."
+    },
+    {
+      "gpio": 8,
+      "name": "GPIO8",
+      "aliases": ["SDI/SD1", "SPI_FLASH_D1"],
+      "capabilities": [],
+      "restrictions": ["flash_reserved"],
+      "default_function": "SPI Flash D1",
+      "notes": "Conectado à Flash SPI interna do módulo ESP32-WROOM-32. Não utilizar."
+    },
+    {
+      "gpio": 9,
+      "name": "GPIO9",
+      "aliases": ["SHD/SD2", "SPI_FLASH_D2"],
+      "capabilities": [],
+      "restrictions": ["flash_reserved"],
+      "default_function": "SPI Flash D2",
+      "notes": "Conectado à Flash SPI interna (QIO/QOUT). Não utilizar."
+    },
+    {
+      "gpio": 10,
+      "name": "GPIO10",
+      "aliases": ["SWP/SD3", "SPI_FLASH_D3"],
+      "capabilities": [],
+      "restrictions": ["flash_reserved"],
+      "default_function": "SPI Flash D3",
+      "notes": "Conectado à Flash SPI interna (QIO/QOUT). Não utilizar."
+    },
+    {
+      "gpio": 11,
+      "name": "GPIO11",
+      "aliases": ["CSC/CMD", "SPI_FLASH_CMD"],
+      "capabilities": [],
+      "restrictions": ["flash_reserved"],
+      "default_function": "SPI Flash CMD",
+      "notes": "Conectado à Flash SPI interna do módulo ESP32-WROOM-32. Não utilizar."
+    },
+    {
+      "gpio": 12,
+      "name": "GPIO12",
+      "aliases": ["ADC2_CH5", "TOUCH5", "RTC_GPIO15", "HSPIQ", "MTDI"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["strapping", "adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH5",
+      "touch_channel": "TOUCH5",
+      "rtc_gpio": "RTC_GPIO15",
+      "default_function": "HSPI MISO / MTDI",
+      "notes": "CRÍTICO: pino de strapping da tensão da Flash (VDD_SDIO). Se estiver em HIGH no boot, seleciona 1.8V e o ESP32 falha ao iniciar."
+    },
+    {
+      "gpio": 13,
+      "name": "GPIO13",
+      "aliases": ["ADC2_CH4", "TOUCH4", "RTC_GPIO14", "HSPID", "MTCK"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH4",
+      "touch_channel": "TOUCH4",
+      "rtc_gpio": "RTC_GPIO14",
+      "default_function": "HSPI MOSI",
+      "notes": "GPIO de uso geral; seguro para entradas e saídas digitais."
+    },
+    {
+      "gpio": 14,
+      "name": "GPIO14",
+      "aliases": ["ADC2_CH6", "TOUCH6", "RTC_GPIO16", "HSPICLK", "MTMS"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["boot_glitch_pwm", "adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH6",
+      "touch_channel": "TOUCH6",
+      "rtc_gpio": "RTC_GPIO16",
+      "default_function": "HSPI CLK",
+      "notes": "Emite sinal PWM breve no boot."
+    },
+    {
+      "gpio": 15,
+      "name": "GPIO15",
+      "aliases": ["ADC2_CH3", "TOUCH3", "RTC_GPIO13", "HSPICS0", "MTDO"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["strapping", "boot_glitch_pwm", "adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH3",
+      "touch_channel": "TOUCH3",
+      "rtc_gpio": "RTC_GPIO13",
+      "default_function": "HSPI CS0 / MTDO",
+      "notes": "Strapping que controla saída de log ROM (LOW silencia mensagens). Emite sinal PWM no boot."
+    },
+    {
+      "gpio": 16,
+      "name": "GPIO16",
+      "aliases": ["U2RXD", "RX2"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "uart", "i2c", "spi", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "UART2 RX",
+      "notes": "GPIO seguro de uso geral no ESP32-WROOM-32 (sem PSRAM)."
+    },
+    {
+      "gpio": 17,
+      "name": "GPIO17",
+      "aliases": ["U2TXD", "TX2"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "uart", "i2c", "spi", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "UART2 TX",
+      "notes": "GPIO seguro de uso geral no ESP32-WROOM-32 (sem PSRAM)."
+    },
+    {
+      "gpio": 18,
+      "name": "GPIO18",
+      "aliases": ["VSPICLK"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "VSPI CLK",
+      "notes": "GPIO seguro de uso geral; pino padrão VSPI CLK."
+    },
+    {
+      "gpio": 19,
+      "name": "GPIO19",
+      "aliases": ["VSPIQ", "U0CTS"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "VSPI MISO",
+      "notes": "GPIO seguro de uso geral; pino padrão VSPI MISO."
+    },
+    {
+      "gpio": 21,
+      "name": "GPIO21",
+      "aliases": ["I2C_SDA", "VSPIHD"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "I2C SDA (padrão Arduino)",
+      "notes": "GPIO seguro de uso geral; pino SDA padrão no Arduino ESP32."
+    },
+    {
+      "gpio": 22,
+      "name": "GPIO22",
+      "aliases": ["I2C_SCL", "VSPIWP"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "I2C SCL (padrão Arduino)",
+      "notes": "GPIO seguro de uso geral; pino SCL padrão no Arduino ESP32."
+    },
+    {
+      "gpio": 23,
+      "name": "GPIO23",
+      "aliases": ["VSPID"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "spi", "i2c", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "default_function": "VSPI MOSI",
+      "notes": "GPIO seguro de uso geral; pino padrão VSPI MOSI."
+    },
+    {
+      "gpio": 25,
+      "name": "GPIO25",
+      "aliases": ["DAC1", "ADC2_CH8", "RTC_GPIO6"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "dac", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH8",
+      "dac_channel": "DAC1",
+      "rtc_gpio": "RTC_GPIO6",
+      "default_function": "DAC1 (8-bit)",
+      "notes": "Possui conversor DAC1 verdadeiro de 8 bits."
+    },
+    {
+      "gpio": 26,
+      "name": "GPIO26",
+      "aliases": ["DAC2", "ADC2_CH9", "RTC_GPIO7"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "dac", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH9",
+      "dac_channel": "DAC2",
+      "rtc_gpio": "RTC_GPIO7",
+      "default_function": "DAC2 (8-bit)",
+      "notes": "Possui conversor DAC2 verdadeiro de 8 bits."
+    },
+    {
+      "gpio": 27,
+      "name": "GPIO27",
+      "aliases": ["ADC2_CH7", "TOUCH7", "RTC_GPIO17"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc2", "touch", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": ["adc2_wifi_conflict"],
+      "adc_channel": "ADC2_CH7",
+      "touch_channel": "TOUCH7",
+      "rtc_gpio": "RTC_GPIO17",
+      "notes": "GPIO de uso geral com suporte a Touch e RTC."
+    },
+    {
+      "gpio": 32,
+      "name": "GPIO32",
+      "aliases": ["ADC1_CH4", "TOUCH9", "RTC_GPIO9", "XTAL_32K_P"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc1", "touch", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "adc_channel": "ADC1_CH4",
+      "touch_channel": "TOUCH9",
+      "rtc_gpio": "RTC_GPIO9",
+      "notes": "Excelente pino ADC1 (funciona mesmo com Wi-Fi ativo) e saída digital segura."
+    },
+    {
+      "gpio": 33,
+      "name": "GPIO33",
+      "aliases": ["ADC1_CH5", "TOUCH8", "RTC_GPIO8", "XTAL_32K_N"],
+      "capabilities": ["digital_in", "digital_out", "pwm", "adc1", "touch", "rtc", "i2c", "spi", "uart", "internal_pull_up", "internal_pull_down", "interrupt"],
+      "restrictions": [],
+      "adc_channel": "ADC1_CH5",
+      "touch_channel": "TOUCH8",
+      "rtc_gpio": "RTC_GPIO8",
+      "notes": "Excelente pino ADC1 (funciona mesmo com Wi-Fi ativo) e saída digital segura."
+    },
+    {
+      "gpio": 34,
+      "name": "GPIO34",
+      "aliases": ["ADC1_CH6", "RTC_GPIO4"],
+      "capabilities": ["digital_in", "adc1", "rtc", "interrupt"],
+      "restrictions": ["input_only", "no_internal_pull"],
+      "adc_channel": "ADC1_CH6",
+      "rtc_gpio": "RTC_GPIO4",
+      "notes": "Somente entrada (input-only). Sem resistores de pull-up ou pull-down internos."
+    },
+    {
+      "gpio": 35,
+      "name": "GPIO35",
+      "aliases": ["ADC1_CH7", "RTC_GPIO5"],
+      "capabilities": ["digital_in", "adc1", "rtc", "interrupt"],
+      "restrictions": ["input_only", "no_internal_pull"],
+      "adc_channel": "ADC1_CH7",
+      "rtc_gpio": "RTC_GPIO5",
+      "notes": "Somente entrada (input-only). Sem resistores de pull-up ou pull-down internos."
+    },
+    {
+      "gpio": 36,
+      "name": "GPIO36",
+      "aliases": ["SENSOR_VP", "VP", "ADC1_CH0", "RTC_GPIO0"],
+      "capabilities": ["digital_in", "adc1", "rtc", "interrupt"],
+      "restrictions": ["input_only", "no_internal_pull"],
+      "adc_channel": "ADC1_CH0",
+      "rtc_gpio": "RTC_GPIO0",
+      "notes": "Somente entrada (SENSOR_VP). Sem resistores de pull-up ou pull-down internos."
+    },
+    {
+      "gpio": 39,
+      "name": "GPIO39",
+      "aliases": ["SENSOR_VN", "VN", "ADC1_CH3", "RTC_GPIO3"],
+      "capabilities": ["digital_in", "adc1", "rtc", "interrupt"],
+      "restrictions": ["input_only", "no_internal_pull"],
+      "adc_channel": "ADC1_CH3",
+      "rtc_gpio": "RTC_GPIO3",
+      "notes": "Somente entrada (SENSOR_VN). Sem resistores de pull-up ou pull-down internos."
+    }
+  ],
+  "provenance": {
+    "source": "Espressif ESP32 Series Datasheet v4.8 & ESP32 Technical Reference Manual",
+    "source_url": "https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf",
+    "version": "4.8",
+    "verification_status": "confirmed",
+    "notes": "Mapeamento completo dos GPIOs, canais ADC1/ADC2, DAC, Touch e restrições de strapping/Flash."
+  }
+}

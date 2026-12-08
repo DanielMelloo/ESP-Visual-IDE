@@ -1,0 +1,244 @@
+export type VerificationStatus = "confirmed" | "inferred" | "unverified";
+
+export interface Provenance {
+  source: string;
+  source_url?: string | null;
+  version: string;
+  verification_status: VerificationStatus;
+  notes?: string | null;
+}
+
+export interface ElectricalLimits {
+  logic_voltage_v: number;
+  min_input_voltage_v: number;
+  max_input_voltage_v: number;
+  recommended_gpio_current_ma: number;
+  absolute_max_gpio_current_ma: number;
+  total_gpio_current_max_ma?: number | null;
+  notes?: string | null;
+}
+
+export interface GpioSpec {
+  gpio: number;
+  name: string;
+  aliases: string[];
+  capabilities: string[];
+  restrictions: string[];
+  adc_channel?: string | null;
+  dac_channel?: string | null;
+  touch_channel?: string | null;
+  rtc_gpio?: string | null;
+  default_function?: string | null;
+  notes?: string | null;
+}
+
+export interface PeripheralSummary {
+  uart_count: number;
+  spi_count: number;
+  i2c_count: number;
+  pwm_channels: number;
+  adc_resolution_bits: number;
+  dac_channels: number;
+  touch_channels: number;
+  wifi: boolean;
+  bluetooth: boolean;
+}
+
+export interface McuDefinition {
+  schema_version: string;
+  id: string;
+  family: string;
+  model: string;
+  manufacturer: string;
+  architecture: string;
+  clock_mhz: number;
+  flash_mb: number;
+  sram_kb: number;
+  electrical_limits: ElectricalLimits;
+  peripherals: PeripheralSummary;
+  gpios: GpioSpec[];
+  provenance: Provenance;
+}
+
+export interface PhysicalPin {
+  physical_pin: number;
+  side: "left" | "right" | "top" | "bottom";
+  position: number;
+  label: string;
+  kind: "gpio" | "power" | "gnd" | "en" | "nc";
+  gpio?: number | null;
+  voltage_v?: number | null;
+  notes?: string | null;
+}
+
+export interface OnboardComponent {
+  id: string;
+  name: string;
+  kind: string;
+  gpio?: number | null;
+  active_low: boolean;
+  notes?: string | null;
+}
+
+export interface PowerCircuit {
+  usb_voltage_v: number;
+  vin_min_v: number;
+  vin_max_v: number;
+  regulator: string;
+  logic_voltage_v: number;
+  max_3v3_output_ma?: number | null;
+  notes?: string | null;
+}
+
+export interface FrameworkSupport {
+  framework: string;
+  platformio_platform: string;
+  platformio_board: string;
+  supported: boolean;
+}
+
+export interface BoardDefinition {
+  schema_version: string;
+  id: string;
+  manufacturer: string;
+  model: string;
+  revision: string;
+  mcu_id: string;
+  pin_count: number;
+  description: string;
+  pins: PhysicalPin[];
+  onboard_components: OnboardComponent[];
+  reserved_gpios: number[];
+  power_circuit: PowerCircuit;
+  frameworks: FrameworkSupport[];
+  pinout_notes: string[];
+  provenance: Provenance;
+}
+
+export type GpioMode =
+  | "unassigned"
+  | "digital_in"
+  | "digital_out"
+  | "pwm"
+  | "adc"
+  | "dac"
+  | "i2c_sda"
+  | "i2c_scl"
+  | "spi_mosi"
+  | "spi_miso"
+  | "spi_sck"
+  | "spi_cs"
+  | "uart_tx"
+  | "uart_rx"
+  | "touch"
+  | "interrupt";
+
+export type PullMode = "none" | "pull_up" | "pull_down";
+export type InitialState = "low" | "high" | "floating";
+
+export interface GpioConfig {
+  gpio: number;
+  alias: string;
+  mode: GpioMode;
+  initial_state: InitialState;
+  pull: PullMode;
+  pwm_frequency_hz?: number | null;
+  pwm_resolution_bits?: number | null;
+  component_ids: string[];
+  block_ids: string[];
+  schematic_ref?: string | null;
+  notes: string;
+}
+
+export interface ProjectFeatures {
+  wifi_enabled: boolean;
+  bluetooth_enabled: boolean;
+  serial_console_enabled: boolean;
+}
+
+export interface ProjectMetadata {
+  name: string;
+  description: string;
+  author: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectBoardRef {
+  board_id: string;
+  mcu_id: string;
+  package_id: string;
+  framework: string;
+}
+
+export interface ProjectModel {
+  schema_version: string;
+  metadata: ProjectMetadata;
+  board: ProjectBoardRef;
+  features: ProjectFeatures;
+  gpios: Record<string, GpioConfig>;
+  components: Array<{ id: string; component_id: string; name: string }>;
+  modules: string[];
+}
+
+export interface ProjectTreeNode {
+  id: string;
+  label: string;
+  kind: string;
+  subtitle?: string | null;
+  badge?: string | null;
+  severity?: "error" | "warning" | "info" | null;
+  target_id?: string | null;
+  children: ProjectTreeNode[];
+}
+
+export interface Diagnostic {
+  code: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  suggestion?: string | null;
+  gpio?: number | null;
+  target_kind: string;
+  target_id?: string | null;
+}
+
+export interface ValidationReport {
+  valid: boolean;
+  error_count: number;
+  warning_count: number;
+  info_count: number;
+  diagnostics: Diagnostic[];
+}
+
+export interface WorkspaceSnapshot {
+  project: ProjectModel;
+  board: BoardDefinition | null;
+  mcu: McuDefinition | null;
+  tree: ProjectTreeNode;
+  validation: ValidationReport;
+  project_file_path?: string | null;
+  packages_count: number;
+}
+
+export interface LoadedPackage {
+  manifest: {
+    id: string;
+    name: string;
+    version: string;
+    kind: string;
+    author: string;
+    description: string;
+  };
+  trust_level: "builtin" | "verified" | "untrusted";
+  source_path: string;
+  loaded_mcus: string[];
+  loaded_boards: string[];
+  loaded_components: string[];
+  warnings: string[];
+}
+
+export type SelectionTarget =
+  | { kind: "project" }
+  | { kind: "board" }
+  | { kind: "mcu" }
+  | { kind: "gpio"; gpio: number };

@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "id": "doit.esp32-devkit-v1-30pin",
+  "manufacturer": "DOIT",
+  "model": "ESP32 DEVKIT V1 (30 pinos)",
+  "revision": "v1-30pin",
+  "mcu_id": "espressif.esp32-wroom-32",
+  "pin_count": 30,
+  "description": "Placa de desenvolvimento de referência baseada no módulo ESP32-WROOM-32 com 2 headers de 15 pinos, regulador AMS1117-3.3, conversor USB-UART CP2102 e LED azul onboard no GPIO2.",
+  "pins": [
+    { "physical_pin": 1,  "side": "left",  "position": 1,  "label": "EN",  "kind": "en",    "gpio": null, "notes": "Reset / Chip Enable (ativo em LOW). Botão EN onboard." },
+    { "physical_pin": 2,  "side": "left",  "position": 2,  "label": "VP",  "kind": "gpio",  "gpio": 36,   "notes": "SENSOR_VP · Somente entrada, ADC1_CH0" },
+    { "physical_pin": 3,  "side": "left",  "position": 3,  "label": "VN",  "kind": "gpio",  "gpio": 39,   "notes": "SENSOR_VN · Somente entrada, ADC1_CH3" },
+    { "physical_pin": 4,  "side": "left",  "position": 4,  "label": "D34", "kind": "gpio",  "gpio": 34,   "notes": "Somente entrada, ADC1_CH6" },
+    { "physical_pin": 5,  "side": "left",  "position": 5,  "label": "D35", "kind": "gpio",  "gpio": 35,   "notes": "Somente entrada, ADC1_CH7" },
+    { "physical_pin": 6,  "side": "left",  "position": 6,  "label": "D32", "kind": "gpio",  "gpio": 32,   "notes": "ADC1_CH4, Touch9" },
+    { "physical_pin": 7,  "side": "left",  "position": 7,  "label": "D33", "kind": "gpio",  "gpio": 33,   "notes": "ADC1_CH5, Touch8" },
+    { "physical_pin": 8,  "side": "left",  "position": 8,  "label": "D25", "kind": "gpio",  "gpio": 25,   "notes": "DAC1, ADC2_CH8" },
+    { "physical_pin": 9,  "side": "left",  "position": 9,  "label": "D26", "kind": "gpio",  "gpio": 26,   "notes": "DAC2, ADC2_CH9" },
+    { "physical_pin": 10, "side": "left",  "position": 10, "label": "D27", "kind": "gpio",  "gpio": 27,   "notes": "ADC2_CH7, Touch7" },
+    { "physical_pin": 11, "side": "left",  "position": 11, "label": "D14", "kind": "gpio",  "gpio": 14,   "notes": "HSPI_CLK, ADC2_CH6" },
+    { "physical_pin": 12, "side": "left",  "position": 12, "label": "D12", "kind": "gpio",  "gpio": 12,   "notes": "Strapping MTDI (falha de boot se HIGH)" },
+    { "physical_pin": 13, "side": "left",  "position": 13, "label": "D13", "kind": "gpio",  "gpio": 13,   "notes": "HSPI_MOSI, ADC2_CH4" },
+    { "physical_pin": 14, "side": "left",  "position": 14, "label": "GND", "kind": "gnd",   "gpio": null, "notes": "Referência de terra (0V)" },
+    { "physical_pin": 15, "side": "left",  "position": 15, "label": "VIN", "kind": "power", "gpio": null, "voltage_v": 5.0, "notes": "Entrada de alimentação 5V (ou saída 5V via USB com diodo de proteção)" },
+
+    { "physical_pin": 16, "side": "right", "position": 1,  "label": "D23", "kind": "gpio",  "gpio": 23,   "notes": "VSPI_MOSI" },
+    { "physical_pin": 17, "side": "right", "position": 2,  "label": "D22", "kind": "gpio",  "gpio": 22,   "notes": "I2C_SCL padrão" },
+    { "physical_pin": 18, "side": "right", "position": 3,  "label": "TX0", "kind": "gpio",  "gpio": 1,    "notes": "UART0 TX (USB Serial CP2102)" },
+    { "physical_pin": 19, "side": "right", "position": 4,  "label": "RX0", "kind": "gpio",  "gpio": 3,    "notes": "UART0 RX (USB Serial CP2102)" },
+    { "physical_pin": 20, "side": "right", "position": 5,  "label": "D21", "kind": "gpio",  "gpio": 21,   "notes": "I2C_SDA padrão" },
+    { "physical_pin": 21, "side": "right", "position": 6,  "label": "D19", "kind": "gpio",  "gpio": 19,   "notes": "VSPI_MISO" },
+    { "physical_pin": 22, "side": "right", "position": 7,  "label": "D18", "kind": "gpio",  "gpio": 18,   "notes": "VSPI_CLK" },
+    { "physical_pin": 23, "side": "right", "position": 8,  "label": "D5",  "kind": "gpio",  "gpio": 5,    "notes": "VSPI_CS0, Strapping" },
+    { "physical_pin": 24, "side": "right", "position": 9,  "label": "TX2", "kind": "gpio",  "gpio": 17,   "notes": "UART2 TX" },
+    { "physical_pin": 25, "side": "right", "position": 10, "label": "RX2", "kind": "gpio",  "gpio": 16,   "notes": "UART2 RX" },
+    { "physical_pin": 26, "side": "right", "position": 11, "label": "D4",  "kind": "gpio",  "gpio": 4,    "notes": "ADC2_CH0, Touch0" },
+    { "physical_pin": 27, "side": "right", "position": 12, "label": "D2",  "kind": "gpio",  "gpio": 2,    "notes": "LED azul onboard + Strapping" },
+    { "physical_pin": 28, "side": "right", "position": 13, "label": "D15", "kind": "gpio",  "gpio": 15,   "notes": "HSPI_CS0, Strapping MTDO" },
+    { "physical_pin": 29, "side": "right", "position": 14, "label": "GND", "kind": "gnd",   "gpio": null, "notes": "Referência de terra (0V)" },
+    { "physical_pin": 30, "side": "right", "position": 15, "label": "3V3", "kind": "power", "gpio": null, "voltage_v": 3.3, "notes": "Saída regulada de 3.3V (AMS1117-3.3)" }
+  ],
+  "onboard_components": [
+    {
+      "id": "onboard_led",
+      "name": "LED Azul Onboard (D2)",
+      "kind": "led",
+      "gpio": 2,
+      "active_low": false,
+      "notes": "Acende em nível HIGH (ativo alto) na maioria das revisões DOIT DEVKIT V1."
+    },
+    {
+      "id": "boot_button",
+      "name": "Botão BOOT",
+      "kind": "button",
+      "gpio": 0,
+      "active_low": true,
+      "notes": "GPIO0 não é exposto nos headers de 30 pinos; conectado apenas ao botão BOOT e circuito auto-reset."
+    },
+    {
+      "id": "usb_bridge",
+      "name": "Bridge USB-UART CP2102",
+      "kind": "usb_uart_bridge",
+      "gpio": null,
+      "notes": "Conectado a GPIO1 (TX0), GPIO3 (RX0), EN e GPIO0 (auto-programação via DTR/RTS)."
+    }
+  ],
+  "reserved_gpios": [6, 7, 8, 9, 10, 11],
+  "power_circuit": {
+    "usb_voltage_v": 5.0,
+    "vin_min_v": 5.0,
+    "vin_max_v": 12.0,
+    "regulator": "AMS1117-3.3 (LDO)",
+    "logic_voltage_v": 3.3,
+    "max_3v3_output_ma": 600,
+    "notes": "Alimente preferencialmente com 5V via USB ou VIN (acima de 9V o LDO aquece com Wi-Fi ativo)."
+  },
+  "frameworks": [
+    {
+      "framework": "arduino",
+      "platformio_platform": "espressif32",
+      "platformio_board": "esp32doit-devkit-v1",
+      "supported": true
+    },
+    {
+      "framework": "espidf",
+      "platformio_platform": "espressif32",
+      "platformio_board": "esp32doit-devkit-v1",
+      "supported": true
+    }
+  ],
+  "pinout_notes": [
+    "Variante de 30 pinos (15 por lado). Não confunda com a versão de 36 ou 38 pinos.",
+    "GPIO0 não está exposto nos headers laterais nesta revisão de 30 pinos.",
+    "GPIO6–GPIO11 são conectados à Flash SPI interna e não estão expostos."
+  ],
+  "provenance": {
+    "source": "DOIT ESP32 DEVKIT V1 Schematic & Pinout Reference (30-pin variant)",
+    "source_url": "https://github.com/SmartArduino/SZDOITWiKi/wiki/ESP8266---ESP32",
+    "version": "1.0",
+    "verification_status": "confirmed",
+    "notes": "Pinagem física L1–L15 / R1–R15 conferida para a variante DOIT 30 pinos."
+  }
+}
