@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "id": "aosong.dht22",
+  "name": "Sensor DHT22 (Temp. & Umidade)",
+  "manufacturer": "Aosong",
+  "model": "AM2302 / DHT22",
+  "category": "sensor",
+  "symbol": "sensor",
+  "description": "Sensor digital calibrado de temperatura (-40 a 80 °C) e umidade relativa (0–100%). Compatível com 3.3V.",
+  "terminals": [
+    { "id": "vcc", "label": "VCC", "kind": "power", "polarity": "positive", "required": true },
+    { "id": "data", "label": "DATA", "kind": "digital", "polarity": null, "required": true },
+    { "id": "gnd", "label": "GND", "kind": "gnd", "polarity": "negative", "required": true }
+  ],
+  "electrical_limits": {
+    "min_voltage_v": 3.3,
+    "max_voltage_v": 5.5,
+    "nominal_voltage_v": 3.3,
+    "typical_current_ma": 1.5,
+    "max_current_ma": 2.5,
+    "requires_pull_resistor": "pull_up"
+  },
+  "wiring_notes": [
+    "Alimente em 3V3 no ESP32 para manter o barramento DATA em nível lógico de 3.3V.",
+    "Recomenda-se resistor pull-up de 4.7 kΩ a 10 kΩ entre DATA e VCC (muitos módulos PCB já incluem)."
+  ],
+  "required_libraries": [
+    "adafruit/DHT sensor library@^1.4.6",
+    "adafruit/Adafruit Unified Sensor@^1.1.14"
+  ],
+  "provenance": {
+    "source": "Aosong AM2302 / DHT22 Datasheet",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

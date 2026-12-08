@@ -262,6 +262,75 @@ export interface ProjectGraphs {
   functions: GraphContainer[];
 }
 
+export interface TerminalSpec {
+  id: string;
+  label: string;
+  kind: string;
+  polarity?: string | null;
+  required: boolean;
+}
+
+export interface ComponentElectricalLimits {
+  min_voltage_v?: number | null;
+  max_voltage_v?: number | null;
+  nominal_voltage_v?: number | null;
+  typical_current_ma?: number | null;
+  max_current_ma?: number | null;
+  resistance_ohms?: number | null;
+  requires_current_limiting_resistor: boolean;
+  requires_pull_resistor?: string | null;
+}
+
+export interface ComponentDefinition {
+  schema_version: string;
+  id: string;
+  name: string;
+  manufacturer: string;
+  model: string;
+  category: string;
+  symbol: string;
+  description: string;
+  terminals: TerminalSpec[];
+  electrical_limits: ComponentElectricalLimits;
+  wiring_notes: string[];
+  required_libraries: string[];
+  provenance: Provenance;
+}
+
+export interface ProjectComponentInstance {
+  id: string;
+  component_id: string;
+  name: string;
+  gpio_bindings: Record<string, number>;
+  notes: string;
+}
+
+export interface SchematicNode {
+  id: string;
+  kind: "board" | "component" | "power_rail" | "gnd_rail";
+  label: string;
+  component_instance_id?: string | null;
+  voltage_v?: number | null;
+  position: { x: number; y: number };
+}
+
+export interface SchematicWire {
+  id: string;
+  from_node: string;
+  from_terminal: string;
+  to_node: string;
+  to_terminal: string;
+  wire_kind: "signal" | "power" | "gnd" | string;
+  net_label: string;
+  physical_verified: boolean;
+  notes: string;
+}
+
+export interface SchematicModel {
+  nodes: SchematicNode[];
+  wires: SchematicWire[];
+}
+
 export interface ProjectModel {
   schema_version: string;
   metadata: ProjectMetadata;
@@ -269,9 +338,10 @@ export interface ProjectModel {
   features: ProjectFeatures;
   gpios: Record<string, GpioConfig>;
   variables: ProjectVariable[];
-  components: Array<{ id: string; component_id: string; name: string }>;
+  components: ProjectComponentInstance[];
   modules: string[];
   graphs: ProjectGraphs;
+  schematic: SchematicModel;
 }
 
 export interface ProjectTreeNode {
@@ -414,4 +484,6 @@ export type SelectionTarget =
   | { kind: "mcu" }
   | { kind: "gpio"; gpio: number }
   | { kind: "block"; graphId: string; nodeId: string }
-  | { kind: "variable"; variableId: string };
+  | { kind: "variable"; variableId: string }
+  | { kind: "component"; instanceId: string }
+  | { kind: "wire"; wireId: string };

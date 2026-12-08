@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "id": "generic.relay-5v-1ch",
+  "name": "Módulo Relé 1 Canal 5V",
+  "manufacturer": "Generic",
+  "model": "SRD-05VDC-SL-C Module",
+  "category": "relay",
+  "symbol": "relay",
+  "description": "Módulo relé eletromecânico com acionamento por transistor/optoacoplador. Bobina requer 5V (VIN), não alimente a bobina pelo GPIO.",
+  "terminals": [
+    { "id": "vcc", "label": "VCC (5V)", "kind": "power", "polarity": "positive", "required": true },
+    { "id": "in", "label": "IN", "kind": "digital", "polarity": null, "required": true },
+    { "id": "gnd", "label": "GND", "kind": "gnd", "polarity": "negative", "required": true }
+  ],
+  "electrical_limits": {
+    "min_voltage_v": 4.5,
+    "max_voltage_v": 5.5,
+    "nominal_voltage_v": 5.0,
+    "typical_current_ma": 70.0,
+    "max_current_ma": 90.0
+  },
+  "wiring_notes": [
+    "Alimente VCC no pino VIN (5V) e nunca em um GPIO (bobina consome ~70 mA).",
+    "Evite acionar relés em pinos com boot glitch (GPIO0, GPIO5, GPIO14, GPIO15)."
+  ],
+  "required_libraries": [],
+  "provenance": {
+    "source": "Songle SRD-05VDC-SL-C Datasheet",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

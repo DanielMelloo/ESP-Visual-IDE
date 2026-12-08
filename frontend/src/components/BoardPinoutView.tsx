@@ -4,7 +4,6 @@ import {
   Blocks,
   CircuitBoard,
   Code2,
-  Cpu,
   Layers,
   TableProperties,
   XCircle,
@@ -13,20 +12,25 @@ import type {
   BlockDefinition,
   BlockNode,
   CenterTab,
+  ComponentDefinition,
   DataType,
   Diagnostic,
   GpioSpec,
   GraphEdge,
   PhysicalPin,
+  SchematicNode,
+  SchematicWire,
   SelectionTarget,
   WorkspaceSnapshot,
 } from "../types/ide";
 import { BlockEditorView } from "./BlockEditorView";
 import { CodegenView } from "./CodegenView";
+import { SchematicView } from "./SchematicView";
 
 interface BoardPinoutViewProps {
   workspace: WorkspaceSnapshot;
   catalog: BlockDefinition[];
+  componentsCatalog: ComponentDefinition[];
   activeTab: CenterTab;
   activeGraphId: string;
   selection: SelectionTarget;
@@ -42,6 +46,9 @@ interface BoardPinoutViewProps {
     initial_value: unknown;
     is_const?: boolean;
   }) => Promise<void>;
+  onAddComponent: (componentId: string) => Promise<void>;
+  onSaveSchematic: (nodes: SchematicNode[], wires: SchematicWire[]) => Promise<void>;
+  onToggleWireVerified: (wireId: string, verified: boolean) => Promise<void>;
   onCompile: () => Promise<void>;
   onUpload: () => Promise<void>;
   onFocusBlock: (graphId: string, nodeId?: string) => void;
@@ -61,6 +68,7 @@ function pinKindColor(pin: PhysicalPin, mode?: string): string {
 export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
   workspace,
   catalog,
+  componentsCatalog,
   activeTab,
   activeGraphId,
   selection,
@@ -71,6 +79,9 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
   onSaveGraph,
   onCreateGraph,
   onCreateVariable,
+  onAddComponent,
+  onSaveSchematic,
+  onToggleWireVerified,
   onCompile,
   onUpload,
   onFocusBlock,
@@ -355,7 +366,6 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
         >
           <Layers size={14} />
           <span>Esquema Elétrico</span>
-          <span className="soon-tag">Fase 4</span>
         </button>
         <button
           className={`tab-btn ${activeTab === "cpp" ? "active" : ""}`}
@@ -733,18 +743,16 @@ export const BoardPinoutView: React.FC<BoardPinoutViewProps> = ({
       )}
 
       {activeTab === "schematic" && (
-        <div className="roadmap-placeholder">
-          <Cpu size={36} className="placeholder-icon" />
-          <h3>Esquema Elétrico Integrado (Fase 4)</h3>
-          <p>
-            O catálogo de componentes e o modelo de ligações físicas já estão preparados no projeto{" "}
-            <code>.espide.json</code>. Na Fase 4, você poderá montar o esquema elétrico integrado
-            aos pinos e validar polaridade, alimentação e resistores.
-          </p>
-          <button className="btn-accent" onClick={() => onChangeTab("cpp")}>
-            Ver Código C++ Gerado
-          </button>
-        </div>
+        <SchematicView
+          workspace={workspace}
+          componentsCatalog={componentsCatalog}
+          selection={selection}
+          onSelect={onSelect}
+          onAddComponent={onAddComponent}
+          onSaveSchematic={onSaveSchematic}
+          onToggleWireVerified={onToggleWireVerified}
+          onLog={onLog}
+        />
       )}
     </main>
   );

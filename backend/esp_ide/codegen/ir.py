@@ -234,6 +234,7 @@ class ProgramIR(BaseModel):
     framework: str = "arduino"
     platformio_platform: str = "espressif32"
     platformio_board: str = "esp32doit-devkit-v1"
+    lib_deps: list[str] = Field(default_factory=list)
     includes: list[str] = Field(default_factory=lambda: ["<Arduino.h>"])
     pin_constants: list[PinConstantIR] = Field(default_factory=list)
     variables: list[VariableDeclIR] = Field(default_factory=list)

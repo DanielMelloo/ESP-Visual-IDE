@@ -21,6 +21,7 @@ class ComponentElectricalLimits(BaseModel):
     nominal_voltage_v: float | None = None
     typical_current_ma: float | None = None
     max_current_ma: float | None = None
+    resistance_ohms: float | None = None
     requires_current_limiting_resistor: bool = False
     requires_pull_resistor: str | None = Field(default=None, description="pull_up, pull_down, or None")
 
@@ -32,9 +33,16 @@ class ComponentDefinition(BaseModel):
     manufacturer: str = "Generic"
     model: str = ""
     category: str = Field(..., description="led, button, resistor, sensor, display, relay, motor, comm")
+    symbol: str = Field(default="generic", description="SVG symbol key: led, resistor, button, potentiometer, sensor, relay, display, generic")
     description: str = ""
     terminals: list[TerminalSpec] = Field(default_factory=list)
     electrical_limits: ComponentElectricalLimits = Field(default_factory=ComponentElectricalLimits)
     wiring_notes: list[str] = Field(default_factory=list)
     required_libraries: list[str] = Field(default_factory=list)
     provenance: Provenance
+
+    def get_terminal(self, terminal_id: str) -> TerminalSpec | None:
+        for t in self.terminals:
+            if t.id == terminal_id:
+                return t
+        return None

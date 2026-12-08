@@ -31,10 +31,12 @@ def test_loads_builtin_esp32_devkit_v1_package(tmp_path: Path) -> None:
     pkgs = mgr.reload_all()
 
     assert mgr.load_errors == []
-    assert len(pkgs) == 1
-    pkg = pkgs[0]
-    assert pkg.manifest.id == "espressif.esp32-devkit-v1"
-    assert pkg.trust_level == TrustLevel.BUILTIN
+    assert len(pkgs) >= 2
+    by_id = {p.manifest.id: p for p in pkgs}
+    assert "espressif.esp32-devkit-v1" in by_id
+    assert "esp-visual.basic-components" in by_id
+    assert by_id["espressif.esp32-devkit-v1"].trust_level == TrustLevel.BUILTIN
+    assert len(mgr.component_registry.list_components()) >= 8
 
     board = mgr.hardware_registry.get_board("doit.esp32-devkit-v1-30pin")
     mcu = mgr.hardware_registry.get_mcu("espressif.esp32-wroom-32")

@@ -32,6 +32,7 @@ from esp_ide.codegen.ir import (
     VariableDeclIR,
     VariableExpr,
 )
+from esp_ide.components.registry import ComponentRegistry
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.project.models import GpioMode, GraphContainer, InitialState, ProjectModel, PullMode
 from esp_ide.validation.graph_validator import resolve_node_gpio
@@ -505,6 +506,7 @@ def build_program_ir(
     project: ProjectModel,
     board: BoardDefinition | None,
     mcu: McuDefinition | None,
+    component_registry: ComponentRegistry | None = None,
 ) -> ProgramIR:
     """Compile a structured ProjectModel into canvas-independent ProgramIR."""
     warnings: list[str] = []
@@ -615,6 +617,15 @@ def build_program_ir(
             )
         )
 
+    lib_deps: list[str] = []
+    if component_registry is not None:
+        for inst in project.components:
+            cdef = component_registry.get_component(inst.component_id)
+            if cdef is not None:
+                for lib in cdef.required_libraries:
+                    if lib not in lib_deps:
+                        lib_deps.append(lib)
+
     return ProgramIR(
         project_name=project.metadata.name,
         board_id=project.board.board_id,
@@ -624,6 +635,7 @@ def build_program_ir(
         framework=project.board.framework,
         platformio_platform=pio_platform,
         platformio_board=pio_board,
+        lib_deps=lib_deps,
         pin_constants=pin_constants,
         variables=variables,
         functions=functions,

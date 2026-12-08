@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from esp_ide.blocks.models import NodePosition
 from esp_ide.hardware.models import BoardDefinition, McuDefinition
 from esp_ide.project.models import (
     GpioConfig,
@@ -14,6 +15,9 @@ from esp_ide.project.models import (
     ProjectMetadata,
     ProjectModel,
     ProjectTreeNode,
+    SchematicModel,
+    SchematicNode,
+    SchematicNodeKind,
 )
 from esp_ide.validation.models import Diagnostic, DiagnosticSeverity
 
@@ -41,6 +45,16 @@ def create_project_for_board(
             framework=framework,
         ),
         gpios=gpios,
+        schematic=SchematicModel(
+            nodes=[
+                SchematicNode(
+                    id="sch_board",
+                    kind=SchematicNodeKind.BOARD,
+                    label=f"{board.manufacturer} {board.model}",
+                    position=NodePosition(x=40, y=60),
+                )
+            ]
+        ),
     )
 
 
@@ -79,11 +93,17 @@ def build_project_tree(
     """Build the exact PRD Section 5 project tree with live GPIO status and diagnostics."""
     diag_by_gpio: dict[int, list[Diagnostic]] = {}
     diag_by_graph: dict[str, list[Diagnostic]] = {}
+    diag_by_component: dict[str, list[Diagnostic]] = {}
+    schematic_diags: list[Diagnostic] = []
     for diag in diagnostics:
         if diag.gpio is not None:
             diag_by_gpio.setdefault(diag.gpio, []).append(diag)
         if diag.graph_id is not None:
             diag_by_graph.setdefault(diag.graph_id, []).append(diag)
+        if diag.target_kind == "component" and diag.target_id:
+            diag_by_component.setdefault(diag.target_id, []).append(diag)
+        if diag.target_kind in {"schematic", "component"}:
+            schematic_diags.append(diag)
 
     gpio_children: list[ProjectTreeNode] = []
     gpio_numbers = sorted(
@@ -125,7 +145,12 @@ def build_project_tree(
             id=f"component:{comp.id}",
             label=comp.name,
             kind="component",
-            subtitle=comp.component_id,
+            subtitle=(
+                ", ".join(f"{k}→GPIO{v}" for k, v in comp.gpio_bindings.items())
+                if comp.gpio_bindings
+                else comp.component_id
+            ),
+            severity=_worst_severity(diag_by_component.get(comp.id, [])),
             target_id=comp.id,
         )
         for comp in project.components
@@ -171,6 +196,9 @@ def build_project_tree(
                 label="Componentes associados",
                 kind="component_group",
                 badge=str(len(component_children)),
+                severity=_worst_severity(
+                    [d for d in diagnostics if d.target_kind == "component"]
+                ),
                 children=component_children,
             ),
             ProjectTreeNode(
@@ -262,8 +290,9 @@ def build_project_tree(
                 id="section:schematic",
                 label="Esquema elétrico",
                 kind="schematic",
-                subtitle="Conexões físicas (Fase 4)",
+                subtitle=f"{len(project.schematic.nodes)} nó(s) · {len(project.schematic.wires)} fio(s)",
                 badge=str(len(project.schematic.wires)),
+                severity=_worst_severity(schematic_diags),
                 target_id="schematic",
             ),
         ],

@@ -1706,3 +1706,122 @@ body,
   font-size: 10px;
   font-weight: 700;
 }
+
+/* Phase 4: Integrated Electrical Schematic Nodes & Symbols */
+.rail-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.sch-node {
+  background: #101826;
+  border: 1.5px solid #2b3f5e;
+  border-radius: 8px;
+  color: var(--text);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.sch-selected {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+}
+
+.sch-board-node {
+  width: 215px;
+  padding-bottom: 6px;
+}
+
+.sch-board-header {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 10px;
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.22), #121c2b);
+  border-bottom: 1px solid #223044;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+.sch-board-header small {
+  color: #86efac;
+  font-weight: 500;
+  font-size: 10px;
+}
+
+.sch-board-section {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 5px 10px 2px;
+}
+
+.sch-board-gpios {
+  display: flex;
+  flex-direction: column;
+}
+
+.sch-pin-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-height: 20px;
+  padding: 1px 11px;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.sch-pin-row.right {
+  justify-content: flex-end;
+}
+
+.sch-pin-row.left {
+  justify-content: flex-start;
+}
+
+.sch-handle {
+  width: 10px !important;
+  height: 10px !important;
+  border: 2px solid #0b1017 !important;
+}
+
+.sch-comp-node {
+  min-width: 170px;
+  padding-bottom: 6px;
+}
+
+.sch-comp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 9px;
+  background: #162235;
+  border-bottom: 1px solid #223044;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.sch-symbol {
+  display: block;
+  width: 96px;
+  height: 42px;
+  margin: 4px auto 2px;
+}
+
+.sch-term-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sch-rail-node {
+  padding: 6px 12px 6px 16px;
+  position: relative;
+  font-size: 11.5px;
+}

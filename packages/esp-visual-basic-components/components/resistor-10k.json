@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "id": "generic.resistor-10k",
+  "name": "Resistor 10 kΩ (Pull-Up / Pull-Down)",
+  "manufacturer": "Generic",
+  "model": "RES-10K-0.25W",
+  "category": "resistor",
+  "symbol": "resistor",
+  "description": "Resistor de 10 kΩ (1/4W). Recomendado como pull-up/pull-down externo para botões e pinos input-only (GPIO34–39).",
+  "terminals": [
+    { "id": "t1", "label": "T1", "kind": "passive", "polarity": null, "required": true },
+    { "id": "t2", "label": "T2", "kind": "passive", "polarity": null, "required": true }
+  ],
+  "electrical_limits": {
+    "resistance_ohms": 10000.0
+  },
+  "wiring_notes": [
+    "Componente não polarizado. Essencial para botões nos pinos GPIO34–39 do ESP32 (sem pull interno)."
+  ],
+  "required_libraries": [],
+  "provenance": {
+    "source": "IEC 60062 / E24 Standard Carbon Film Resistor",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

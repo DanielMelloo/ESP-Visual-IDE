@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "id": "generic.push-button",
+  "name": "Botão Tátil (Push Button)",
+  "manufacturer": "Generic",
+  "model": "TACT-6X6MM",
+  "category": "button",
+  "symbol": "button",
+  "description": "Chave táctil momentânea normalmente aberta (NO). Deve ser usada com pull-up interno ou resistor externo de 10 kΩ.",
+  "terminals": [
+    { "id": "t1", "label": "COM", "kind": "digital", "polarity": null, "required": true },
+    { "id": "t2", "label": "NO", "kind": "gnd", "polarity": null, "required": true }
+  ],
+  "electrical_limits": {
+    "max_voltage_v": 12.0,
+    "max_current_ma": 50.0,
+    "requires_pull_resistor": "pull_up"
+  },
+  "wiring_notes": [
+    "Ligue um terminal ao GPIO configurado como INPUT_PULLUP e o outro ao GND (ativo em LOW).",
+    "Em GPIO34–39 (sem pull-up interno), adicione um resistor externo de 10 kΩ para 3V3."
+  ],
+  "required_libraries": [],
+  "provenance": {
+    "source": "Standard 6x6mm Momentary Tactile Switch Spec",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

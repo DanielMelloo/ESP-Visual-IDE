@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0.0",
+  "id": "esp-visual.basic-components",
+  "name": "Componentes Básicos de Eletrônica (ESP32)",
+  "version": "1.0.0",
+  "kind": "components",
+  "author": "ESP Visual IDE",
+  "description": "Catálogo oficial inicial com LED, resistores (220Ω e 10kΩ), botão tátil, potenciômetro, sensor DHT22, módulo relé 5V e display OLED SSD1306 I2C.",
+  "compatibility": {
+    "ide_version": ">=0.1.0",
+    "frameworks": ["arduino"],
+    "mcu_families": ["ESP32", "ESP32-S3", "ESP8266"]
+  },
+  "contents": {
+    "mcus": [],
+    "boards": [],
+    "components": [
+      "components/led-5mm.json",
+      "components/resistor-220r.json",
+      "components/resistor-10k.json",
+      "components/push-button.json",
+      "components/potentiometer-10k.json",
+      "components/dht22-sensor.json",
+      "components/relay-5v-module.json",
+      "components/oled-ssd1306-i2c.json"
+    ],
+    "adapters": []
+  },
+  "provenance": {
+    "source": "ESP Visual IDE Curated Component Library v1.0",
+    "version": "1.0",
+    "verification_status": "confirmed",
+    "notes": "Valores típicos de referência para prototipagem em lógica 3.3V (ESP32)."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "id": "generic.led-5mm",
+  "name": "LED 5mm Difuso",
+  "manufacturer": "Generic",
+  "model": "LED-5MM-RED",
+  "category": "led",
+  "symbol": "led",
+  "description": "Diodo emissor de luz 5mm padrão (Vf ≈ 2.0V). Exige resistor limitador de corrente em série (ex.: 220Ω em 3.3V ≈ 6 mA).",
+  "terminals": [
+    { "id": "anode", "label": "A (+)", "kind": "digital", "polarity": "anode", "required": true },
+    { "id": "cathode", "label": "K (-)", "kind": "gnd", "polarity": "cathode", "required": true }
+  ],
+  "electrical_limits": {
+    "min_voltage_v": 1.8,
+    "max_voltage_v": 3.3,
+    "nominal_voltage_v": 2.0,
+    "typical_current_ma": 10.0,
+    "max_current_ma": 20.0,
+    "requires_current_limiting_resistor": true
+  },
+  "wiring_notes": [
+    "Ligue sempre um resistor (150Ω–330Ω) em série com o LED ao conectar em um GPIO de 3.3V.",
+    "Respeite a polaridade: Ânodo (+) no sinal/VCC e Cátodo (-) no GND."
+  ],
+  "required_libraries": [],
+  "provenance": {
+    "source": "Standard 5mm GaAsP/GaP LED Electrical Characteristics",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}

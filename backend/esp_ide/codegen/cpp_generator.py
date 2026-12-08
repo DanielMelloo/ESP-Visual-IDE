@@ -180,8 +180,12 @@ def _emit_platformio_ini(ir: ProgramIR) -> GeneratedFile:
         f"board = {ir.platformio_board}",
         f"framework = {ir.framework}",
         "monitor_speed = 115200",
-        "",
     ]
+    if ir.lib_deps:
+        lines.append("lib_deps =")
+        for dep in ir.lib_deps:
+            lines.append(f"    {dep}")
+    lines.append("")
     return GeneratedFile(path="platformio.ini", content="\n".join(lines))
 
 

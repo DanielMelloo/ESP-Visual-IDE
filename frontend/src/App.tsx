@@ -12,10 +12,13 @@ import type {
   BuildEnvironmentResponse,
   BuildResult,
   CenterTab,
+  ComponentDefinition,
   DataType,
   GpioConfig,
   GraphContainer,
   GraphEdge,
+  SchematicNode,
+  SchematicWire,
   SelectionTarget,
   WorkspaceSnapshot,
 } from "./types/ide";
@@ -34,10 +37,11 @@ function findGraph(workspace: WorkspaceSnapshot, graphId: string): GraphContaine
 export const App: React.FC = () => {
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
   const [catalog, setCatalog] = useState<BlockDefinition[]>([]);
-  const [activeTab, setActiveTab] = useState<CenterTab>("blocks");
+  const [componentsCatalog, setComponentsCatalog] = useState<ComponentDefinition[]>([]);
+  const [activeTab, setActiveTab] = useState<CenterTab>("schematic");
   const [activeGraphId, setActiveGraphId] = useState<string>("loop");
   const [bottomTab, setBottomTab] = useState<BottomTab>("diagnostics");
-  const [selection, setSelection] = useState<SelectionTarget>({ kind: "gpio", gpio: 2 });
+  const [selection, setSelection] = useState<SelectionTarget>({ kind: "gpio", gpio: 4 });
   const [loadingError, setLoadingError] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [pkgModalOpen, setPkgModalOpen] = useState(false);
@@ -62,12 +66,14 @@ export const App: React.FC = () => {
 
   const refreshWorkspace = useCallback(async () => {
     try {
-      const [snap, blocks] = await Promise.all([
+      const [snap, blocks, comps] = await Promise.all([
         ideApi.getWorkspace(),
         ideApi.getBlockCatalog(),
+        ideApi.listComponents(),
       ]);
       setWorkspace(snap);
       setCatalog(blocks);
+      setComponentsCatalog(comps);
       setLoadingError(null);
     } catch (err) {
       setLoadingError(err instanceof Error ? err.message : String(err));
@@ -77,7 +83,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     void refreshWorkspace().then(() => {
       logMessage(
-        "ESP Visual IDE (Fase 3) iniciado. IR/AST, gerador C++ e integração PlatformIO prontos."
+        "ESP Visual IDE (Fase 4) iniciado. Catálogo de componentes e Esquema Elétrico Integrado prontos."
       );
     });
     void refreshBuildEnv();
@@ -232,6 +238,47 @@ export const App: React.FC = () => {
     logMessage("Variável removida e referências revalidadas.");
   };
 
+  const handleAddComponent = async (componentId: string) => {
+    const snap = await ideApi.addComponent({
+      component_id: componentId,
+      add_to_schematic: true,
+    });
+    setWorkspace(snap);
+    const added = snap.project.components[snap.project.components.length - 1];
+    if (added) {
+      setSelection({ kind: "component", instanceId: added.id });
+      logMessage(`Componente '${added.name}' adicionado ao projeto e ao esquema elétrico.`);
+    }
+  };
+
+  const handleUpdateComponent = async (
+    instanceId: string,
+    patch: { name?: string; gpio_bindings?: Record<string, number>; notes?: string }
+  ) => {
+    const snap = await ideApi.updateComponent(instanceId, patch);
+    setWorkspace(snap);
+  };
+
+  const handleDeleteComponent = async (instanceId: string) => {
+    const snap = await ideApi.deleteComponent(instanceId);
+    setWorkspace(snap);
+    setSelection({ kind: "project" });
+    logMessage("Componente removido do projeto e do esquema elétrico.");
+  };
+
+  const handleSaveSchematic = async (nodes: SchematicNode[], wires: SchematicWire[]) => {
+    const snap = await ideApi.updateSchematic({ nodes, wires });
+    setWorkspace(snap);
+  };
+
+  const handleUpdateWire = async (
+    wireId: string,
+    patch: { physical_verified?: boolean; net_label?: string; wire_kind?: string; notes?: string }
+  ) => {
+    const snap = await ideApi.updateWire(wireId, patch);
+    setWorkspace(snap);
+  };
+
   const handleCreateProject = async (payload: {
     name: string;
     description: string;
@@ -280,6 +327,13 @@ export const App: React.FC = () => {
     setActiveTab("blocks");
     if (nodeId) {
       setSelection({ kind: "block", graphId, nodeId });
+    }
+  }, []);
+
+  const handleOpenSchematic = useCallback((componentInstanceId?: string) => {
+    setActiveTab("schematic");
+    if (componentInstanceId) {
+      setSelection({ kind: "component", instanceId: componentInstanceId });
     }
   }, []);
 
@@ -352,12 +406,14 @@ export const App: React.FC = () => {
             setActiveGraphId(graphId);
             setActiveTab("blocks");
           }}
+          onOpenSchematic={handleOpenSchematic}
           onNotifySection={logMessage}
         />
 
         <BoardPinoutView
           workspace={workspace}
           catalog={catalog}
+          componentsCatalog={componentsCatalog}
           activeTab={activeTab}
           activeGraphId={activeGraphId}
           selection={selection}
@@ -368,6 +424,11 @@ export const App: React.FC = () => {
           onSaveGraph={handleSaveGraph}
           onCreateGraph={handleCreateGraph}
           onCreateVariable={handleCreateVariable}
+          onAddComponent={handleAddComponent}
+          onSaveSchematic={handleSaveSchematic}
+          onToggleWireVerified={(wireId, verified) =>
+            handleUpdateWire(wireId, { physical_verified: verified })
+          }
           onCompile={handleCompile}
           onUpload={handleUpload}
           onFocusBlock={handleFocusBlock}
@@ -377,6 +438,7 @@ export const App: React.FC = () => {
         <InspectorPanel
           workspace={workspace}
           catalog={catalog}
+          componentsCatalog={componentsCatalog}
           selection={selection}
           onUpdateGpio={handleUpdateGpio}
           onUpdateProject={handleUpdateProject}
@@ -384,7 +446,11 @@ export const App: React.FC = () => {
           onDeleteBlock={handleDeleteBlock}
           onUpdateVariable={handleUpdateVariable}
           onDeleteVariable={handleDeleteVariable}
+          onUpdateComponent={handleUpdateComponent}
+          onDeleteComponent={handleDeleteComponent}
+          onUpdateWire={handleUpdateWire}
           onFocusBlock={handleFocusBlock}
+          onOpenSchematic={handleOpenSchematic}
         />
       </div>
 
@@ -403,6 +469,7 @@ export const App: React.FC = () => {
         onUpload={handleUpload}
         onSelect={setSelection}
         onFocusBlock={handleFocusBlock}
+        onOpenSchematic={handleOpenSchematic}
       />
 
       <NewProjectModal
@@ -416,7 +483,7 @@ export const App: React.FC = () => {
         onClose={() => setPkgModalOpen(false)}
         onPackagesChanged={async () => {
           await refreshWorkspace();
-          logMessage("Lista de pacotes atualizada.");
+          logMessage("Lista de pacotes e catálogo de componentes atualizados.");
         }}
       />
     </div>

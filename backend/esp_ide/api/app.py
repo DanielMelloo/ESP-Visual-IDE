@@ -47,10 +47,15 @@ from esp_ide.project.models import (
     GpioMode,
     GraphContainer,
     InitialState,
+    ProjectComponentInstance,
     ProjectFeatures,
     ProjectModel,
     ProjectTreeNode,
     PullMode,
+    SchematicModel,
+    SchematicNode,
+    SchematicNodeKind,
+    SchematicWire,
 )
 from esp_ide.project.store import (
     build_project_tree,
@@ -165,6 +170,32 @@ class SerialSendRequest(BaseModel):
     text: str
 
 
+class AddComponentRequest(BaseModel):
+    component_id: str
+    name: str | None = None
+    gpio_bindings: dict[str, int] = Field(default_factory=dict)
+    add_to_schematic: bool = True
+    notes: str = ""
+
+
+class UpdateComponentRequest(BaseModel):
+    name: str | None = None
+    gpio_bindings: dict[str, int] | None = None
+    notes: str | None = None
+
+
+class UpdateSchematicRequest(BaseModel):
+    nodes: list[SchematicNode]
+    wires: list[SchematicWire]
+
+
+class UpdateWireRequest(BaseModel):
+    physical_verified: bool | None = None
+    net_label: str | None = None
+    wire_kind: str | None = None
+    notes: str | None = None
+
+
 class IdeRuntime:
     """Holds registries, package manager, and active project state."""
 
@@ -190,7 +221,7 @@ class IdeRuntime:
 
     def generate_firmware(self) -> CodegenPreviewResponse:
         snap = self.snapshot()
-        ir = build_program_ir(self.project, snap.board, snap.mcu)
+        ir = build_program_ir(self.project, snap.board, snap.mcu, self.component_registry)
         codegen = generate_cpp_project(ir)
         return CodegenPreviewResponse(
             valid=snap.validation.valid,
@@ -223,7 +254,7 @@ class IdeRuntime:
             package_id=package_id,
             description="Projeto inicial de referência na Fase 1 (ESP32 DevKit V1 30 pinos).",
         )
-        # Pre-configure GPIO2 (onboard LED) and starter Blink visual logic for Setup & Loop
+        # Pre-configure GPIO2 (onboard LED) and GPIO4 (external LED with 220R resistor in schematic)
         project.set_gpio_config(
             GpioConfig(
                 gpio=2,
@@ -233,6 +264,98 @@ class IdeRuntime:
                 notes="LED azul onboard da placa DOIT ESP32 DEVKIT V1.",
             )
         )
+        project.set_gpio_config(
+            GpioConfig(
+                gpio=4,
+                alias="LED_EXTERNO",
+                mode=GpioMode.DIGITAL_OUT,
+                initial_state=InitialState.LOW,
+                notes="LED externo 5mm protegido por resistor 220Ω no esquema elétrico.",
+            )
+        )
+        if (
+            self.component_registry.get_component("generic.led-5mm") is not None
+            and self.component_registry.get_component("generic.resistor-220r") is not None
+        ):
+            project.components = [
+                ProjectComponentInstance(
+                    id="comp_led1",
+                    component_id="generic.led-5mm",
+                    name="LED1 (Externo)",
+                    gpio_bindings={"anode": 4},
+                    notes="LED indicador externo acionado pelo GPIO4.",
+                ),
+                ProjectComponentInstance(
+                    id="comp_r1",
+                    component_id="generic.resistor-220r",
+                    name="R1 (220Ω)",
+                    gpio_bindings={},
+                    notes="Limitador de corrente em série com LED1 (~5.9 mA).",
+                ),
+            ]
+            project.schematic = SchematicModel(
+                nodes=[
+                    SchematicNode(
+                        id="sch_board",
+                        kind=SchematicNodeKind.BOARD,
+                        label=f"{default_board.manufacturer} {default_board.model}",
+                        position=NodePosition(x=30, y=50),
+                    ),
+                    SchematicNode(
+                        id="sch_r1",
+                        kind=SchematicNodeKind.COMPONENT,
+                        label="R1 (220Ω)",
+                        component_instance_id="comp_r1",
+                        position=NodePosition(x=370, y=130),
+                    ),
+                    SchematicNode(
+                        id="sch_led1",
+                        kind=SchematicNodeKind.COMPONENT,
+                        label="LED1 (Externo)",
+                        component_instance_id="comp_led1",
+                        position=NodePosition(x=630, y=120),
+                    ),
+                    SchematicNode(
+                        id="sch_gnd",
+                        kind=SchematicNodeKind.GND_RAIL,
+                        label="GND (0V)",
+                        voltage_v=0.0,
+                        position=NodePosition(x=900, y=155),
+                    ),
+                ],
+                wires=[
+                    SchematicWire(
+                        id="w_gpio4_r1",
+                        from_node="sch_board",
+                        from_terminal="gpio:4",
+                        to_node="sch_r1",
+                        to_terminal="t1",
+                        wire_kind="signal",
+                        net_label="NET_LED_CTRL",
+                        physical_verified=False,
+                    ),
+                    SchematicWire(
+                        id="w_r1_led1",
+                        from_node="sch_r1",
+                        from_terminal="t2",
+                        to_node="sch_led1",
+                        to_terminal="anode",
+                        wire_kind="signal",
+                        net_label="NET_LED_ANODE",
+                        physical_verified=False,
+                    ),
+                    SchematicWire(
+                        id="w_led1_gnd",
+                        from_node="sch_led1",
+                        from_terminal="cathode",
+                        to_node="sch_gnd",
+                        to_terminal="gnd",
+                        wire_kind="gnd",
+                        net_label="GND",
+                        physical_verified=False,
+                    ),
+                ],
+            )
         project.variables = [
             ProjectVariable(
                 id="var_interval_ms",
@@ -436,7 +559,9 @@ class IdeRuntime:
             if board is not None
             else self.hardware_registry.get_mcu(self.project.board.mcu_id)
         )
-        validation = validate_project(self.project, board, mcu)
+        validation = validate_project(
+            self.project, board, mcu, component_registry=self.component_registry
+        )
         tree = build_project_tree(self.project, board, mcu, validation.diagnostics)
         return WorkspaceSnapshot(
             project=self.project,
@@ -802,6 +927,96 @@ def create_app(
     @app.post("/api/serial/clear", response_model=SerialStatus)
     def serial_clear() -> SerialStatus:
         return runtime.serial_monitor.clear()
+
+    # --- Phase 4: Components & Integrated Electrical Schematic ---
+
+    @app.post("/api/project/components", response_model=WorkspaceSnapshot)
+    def add_component(payload: AddComponentRequest) -> WorkspaceSnapshot:
+        cdef = runtime.component_registry.get_component(payload.component_id)
+        if cdef is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Componente '{payload.component_id}' não encontrado nos pacotes carregados.",
+            )
+        base_slug = "".join(ch.lower() if ch.isalnum() else "_" for ch in cdef.category).strip("_")
+        idx = len(runtime.project.components) + 1
+        inst_id = f"comp_{base_slug}_{idx}"
+        while runtime.project.get_component_instance(inst_id) is not None:
+            idx += 1
+            inst_id = f"comp_{base_slug}_{idx}"
+
+        display_name = (payload.name or f"{cdef.name} #{idx}").strip()
+        inst = ProjectComponentInstance(
+            id=inst_id,
+            component_id=cdef.id,
+            name=display_name,
+            gpio_bindings=payload.gpio_bindings,
+            notes=payload.notes,
+        )
+        runtime.project.components.append(inst)
+
+        if payload.add_to_schematic:
+            offset = len(runtime.project.schematic.nodes) * 32
+            runtime.project.schematic.nodes.append(
+                SchematicNode(
+                    id=f"sch_{inst_id}",
+                    kind=SchematicNodeKind.COMPONENT,
+                    label=display_name,
+                    component_instance_id=inst_id,
+                    position=NodePosition(x=360 + (offset % 320), y=90 + (offset % 240)),
+                )
+            )
+        return runtime.snapshot()
+
+    @app.put("/api/project/components/{instance_id}", response_model=WorkspaceSnapshot)
+    def update_component(instance_id: str, payload: UpdateComponentRequest) -> WorkspaceSnapshot:
+        inst = runtime.project.get_component_instance(instance_id)
+        if inst is None:
+            raise HTTPException(status_code=404, detail=f"Componente '{instance_id}' não encontrado.")
+        updates = payload.model_dump(exclude_unset=True)
+        updated = inst.model_copy(update=updates)
+        idx = next(i for i, c in enumerate(runtime.project.components) if c.id == instance_id)
+        runtime.project.components[idx] = updated
+        if "name" in updates and updates["name"]:
+            for snode in runtime.project.schematic.nodes:
+                if snode.component_instance_id == instance_id:
+                    snode.label = updates["name"]
+        return runtime.snapshot()
+
+    @app.delete("/api/project/components/{instance_id}", response_model=WorkspaceSnapshot)
+    def delete_component(instance_id: str) -> WorkspaceSnapshot:
+        before = len(runtime.project.components)
+        runtime.project.components = [
+            c for c in runtime.project.components if c.id != instance_id
+        ]
+        if len(runtime.project.components) == before:
+            raise HTTPException(status_code=404, detail=f"Componente '{instance_id}' não encontrado.")
+        removed_snode_ids = {
+            n.id for n in runtime.project.schematic.nodes if n.component_instance_id == instance_id
+        }
+        runtime.project.schematic.nodes = [
+            n for n in runtime.project.schematic.nodes if n.id not in removed_snode_ids
+        ]
+        runtime.project.schematic.wires = [
+            w
+            for w in runtime.project.schematic.wires
+            if w.from_node not in removed_snode_ids and w.to_node not in removed_snode_ids
+        ]
+        return runtime.snapshot()
+
+    @app.put("/api/project/schematic", response_model=WorkspaceSnapshot)
+    def update_schematic(payload: UpdateSchematicRequest) -> WorkspaceSnapshot:
+        runtime.project.schematic = SchematicModel(nodes=payload.nodes, wires=payload.wires)
+        return runtime.snapshot()
+
+    @app.patch("/api/project/schematic/wires/{wire_id}", response_model=WorkspaceSnapshot)
+    def update_schematic_wire(wire_id: str, payload: UpdateWireRequest) -> WorkspaceSnapshot:
+        updates = payload.model_dump(exclude_unset=True)
+        for i, w in enumerate(runtime.project.schematic.wires):
+            if w.id == wire_id:
+                runtime.project.schematic.wires[i] = w.model_copy(update=updates)
+                return runtime.snapshot()
+        raise HTTPException(status_code=404, detail=f"Fio '{wire_id}' não encontrado no esquema.")
 
     # Serve production React build when available
     if dist_dir.is_dir():

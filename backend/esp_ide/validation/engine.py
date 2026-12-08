@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from esp_ide.components.registry import ComponentRegistry
 from esp_ide.core.provenance import VerificationStatus
 from esp_ide.hardware.models import (
     BoardDefinition,
@@ -12,6 +13,7 @@ from esp_ide.hardware.models import (
 from esp_ide.project.models import GpioMode, InitialState, ProjectModel, PullMode
 from esp_ide.validation.graph_validator import validate_graphs
 from esp_ide.validation.models import Diagnostic, DiagnosticSeverity, ValidationReport
+from esp_ide.validation.schematic_validator import validate_schematic_and_components
 
 OUTPUT_REQUIRING_MODES: set[GpioMode] = {
     GpioMode.DIGITAL_OUT,
@@ -39,6 +41,7 @@ def validate_project(
     project: ProjectModel,
     board: BoardDefinition | None,
     mcu: McuDefinition | None,
+    component_registry: ComponentRegistry | None = None,
 ) -> ValidationReport:
     """Validate project hardware references and all configured GPIOs against MCU & Board specs."""
     diagnostics: list[Diagnostic] = []
@@ -376,6 +379,11 @@ def validate_project(
 
     # 10. Validate all visual logic graphs (connections, types, cycles, variables, GPIO capabilities)
     diagnostics.extend(validate_graphs(project, board, mcu))
+
+    # 11. Validate electrical schematic, components, polarity, voltage/current limits
+    diagnostics.extend(
+        validate_schematic_and_components(project, board, mcu, component_registry)
+    )
 
     return _build_report(diagnostics)
 

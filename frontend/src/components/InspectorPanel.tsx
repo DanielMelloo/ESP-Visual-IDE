@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Blocks,
+  Box,
+  Cable,
   CheckCircle2,
   Cpu,
   Info,
@@ -13,6 +15,7 @@ import {
 import type {
   BlockDefinition,
   BlockNode,
+  ComponentDefinition,
   DataType,
   GpioConfig,
   GpioMode,
@@ -27,6 +30,7 @@ import type {
 interface InspectorPanelProps {
   workspace: WorkspaceSnapshot;
   catalog: BlockDefinition[];
+  componentsCatalog: ComponentDefinition[];
   selection: SelectionTarget;
   onUpdateGpio: (gpio: number, patch: Partial<GpioConfig>) => Promise<void>;
   onUpdateProject: (patch: {
@@ -48,7 +52,17 @@ interface InspectorPanelProps {
     }
   ) => Promise<void>;
   onDeleteVariable: (variableId: string) => Promise<void>;
+  onUpdateComponent: (
+    instanceId: string,
+    patch: { name?: string; gpio_bindings?: Record<string, number>; notes?: string }
+  ) => Promise<void>;
+  onDeleteComponent: (instanceId: string) => Promise<void>;
+  onUpdateWire: (
+    wireId: string,
+    patch: { physical_verified?: boolean; net_label?: string; wire_kind?: string; notes?: string }
+  ) => Promise<void>;
   onFocusBlock: (graphId: string, nodeId?: string) => void;
+  onOpenSchematic: (componentInstanceId?: string) => void;
 }
 
 const GPIO_MODES: Array<{ value: GpioMode; label: string }> = [
@@ -104,6 +118,7 @@ function findGraph(workspace: WorkspaceSnapshot, graphId: string): GraphContaine
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   workspace,
   catalog,
+  componentsCatalog,
   selection,
   onUpdateGpio,
   onUpdateProject,
@@ -111,7 +126,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onDeleteBlock,
   onUpdateVariable,
   onDeleteVariable,
+  onUpdateComponent,
+  onDeleteComponent,
+  onUpdateWire,
   onFocusBlock,
+  onOpenSchematic,
 }) => {
   const { project, board, mcu, validation } = workspace;
 
@@ -392,6 +411,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   <span>Componentes vinculados</span>
                   <span className="mono">{currentGpioCfg.component_ids.length}</span>
                 </div>
+                {currentGpioCfg.component_ids.length > 0 && (
+                  <div className="chip-row">
+                    {currentGpioCfg.component_ids.map((cid) => {
+                      const inst = project.components.find((c) => c.id === cid);
+                      return (
+                        <button
+                          key={cid}
+                          className="chip ok chip-btn"
+                          onClick={() => onOpenSchematic(cid)}
+                          title="Abrir componente no Esquema Elétrico"
+                        >
+                          {inst ? inst.name : cid}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="kv-row">
                   <span>Blocos de lógica</span>
                   <span className="mono">{currentGpioCfg.block_ids.length}</span>
@@ -971,6 +1007,255 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   <Trash2 size={13} />
                   <span>Excluir variável</span>
                 </button>
+              </div>
+            </>
+          );
+        })()}
+
+        {selection.kind === "component" && (() => {
+          const inst = project.components.find((c) => c.id === selection.instanceId);
+          if (!inst) {
+            return <div className="empty-hint">Componente não encontrado no projeto.</div>;
+          }
+          const cdef = componentsCatalog.find((c) => c.id === inst.component_id);
+          const diags = validation.diagnostics.filter(
+            (d) => d.target_kind === "component" && d.target_id === inst.id
+          );
+          const exposedGpios = (board?.pins ?? [])
+            .filter((p) => p.kind === "gpio" && p.gpio !== null && p.gpio !== undefined)
+            .sort((a, b) => (a.gpio as number) - (b.gpio as number));
+
+          const signalTerminals = (cdef?.terminals ?? []).filter((t) =>
+            ["digital", "analog", "i2c_sda", "i2c_scl", "pwm"].includes(t.kind)
+          );
+
+          return (
+            <>
+              <div className="inspector-hero">
+                <div className="hero-title">
+                  <Box size={16} />
+                  <span>{inst.name}</span>
+                </div>
+                <span className="mono muted">
+                  {cdef ? `${cdef.manufacturer} · ${cdef.model || cdef.category}` : inst.component_id}
+                </span>
+              </div>
+
+              {diags.length > 0 && (
+                <div className="inspector-card">
+                  <div className="card-title">Diagnósticos Elétricos</div>
+                  <div className="diag-stack">
+                    {diags.map((d, i) => (
+                      <div key={`${d.code}-${i}`} className={`mini-diag sev-${d.severity}`}>
+                        <div className="mini-diag-head">
+                          {d.severity === "error" ? (
+                            <XCircle size={13} />
+                          ) : d.severity === "warning" ? (
+                            <AlertTriangle size={13} />
+                          ) : (
+                            <Info size={13} />
+                          )}
+                          <span className="mono">{d.code}</span>
+                        </div>
+                        <p>{d.message}</p>
+                        {d.suggestion && <small>{d.suggestion}</small>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="inspector-card">
+                <div className="card-title">Propriedades da Instância</div>
+                <label className="field">
+                  <span>Nome no projeto</span>
+                  <input
+                    type="text"
+                    value={inst.name}
+                    onChange={(e) =>
+                      void onUpdateComponent(inst.id, { name: e.target.value })
+                    }
+                  />
+                </label>
+
+                {signalTerminals.map((term) => {
+                  const bound = inst.gpio_bindings[term.id];
+                  return (
+                    <label key={term.id} className="field">
+                      <span>GPIO associado ao terminal {term.label}</span>
+                      <select
+                        value={bound !== undefined ? String(bound) : ""}
+                        onChange={(e) => {
+                          const next = { ...inst.gpio_bindings };
+                          if (e.target.value === "") delete next[term.id];
+                          else next[term.id] = Number(e.target.value);
+                          void onUpdateComponent(inst.id, { gpio_bindings: next });
+                        }}
+                      >
+                        <option value="">Nenhum GPIO associado</option>
+                        {exposedGpios.map((p) => {
+                          const g = p.gpio as number;
+                          const alias = project.gpios[String(g)]?.alias;
+                          return (
+                            <option key={g} value={String(g)}>
+                              GPIO{g} · {p.label}
+                              {alias ? ` (${alias})` : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                  );
+                })}
+
+                <label className="field">
+                  <span>Notas</span>
+                  <textarea
+                    rows={2}
+                    value={inst.notes}
+                    onChange={(e) =>
+                      void onUpdateComponent(inst.id, { notes: e.target.value })
+                    }
+                  />
+                </label>
+
+                <button
+                  className="btn-danger"
+                  onClick={() => void onDeleteComponent(inst.id)}
+                >
+                  <Trash2 size={13} />
+                  <span>Remover componente</span>
+                </button>
+              </div>
+
+              {cdef && (
+                <>
+                  <div className="inspector-card">
+                    <div className="card-title">Limites Elétricos & Requisitos</div>
+                    <p className="card-note">{cdef.description}</p>
+                    {cdef.electrical_limits.nominal_voltage_v !== null &&
+                      cdef.electrical_limits.nominal_voltage_v !== undefined && (
+                        <div className="kv-row">
+                          <span>Tensão nominal</span>
+                          <span className="mono">{cdef.electrical_limits.nominal_voltage_v} V</span>
+                        </div>
+                      )}
+                    {cdef.electrical_limits.max_voltage_v !== null &&
+                      cdef.electrical_limits.max_voltage_v !== undefined && (
+                        <div className="kv-row">
+                          <span>Tensão máxima</span>
+                          <span className="mono">{cdef.electrical_limits.max_voltage_v} V</span>
+                        </div>
+                      )}
+                    {cdef.electrical_limits.typical_current_ma !== null &&
+                      cdef.electrical_limits.typical_current_ma !== undefined && (
+                        <div className="kv-row">
+                          <span>Corrente típica</span>
+                          <span className="mono">{cdef.electrical_limits.typical_current_ma} mA</span>
+                        </div>
+                      )}
+                    {cdef.electrical_limits.resistance_ohms !== null &&
+                      cdef.electrical_limits.resistance_ohms !== undefined && (
+                        <div className="kv-row">
+                          <span>Resistência</span>
+                          <span className="mono">{cdef.electrical_limits.resistance_ohms} Ω</span>
+                        </div>
+                      )}
+                    {cdef.electrical_limits.requires_current_limiting_resistor && (
+                      <span className="chip warn">Exige resistor limitador em série</span>
+                    )}
+                    {cdef.required_libraries.length > 0 && (
+                      <>
+                        <div className="sublabel">Bibliotecas PlatformIO (lib_deps)</div>
+                        <div className="chip-row">
+                          {cdef.required_libraries.map((lib) => (
+                            <span key={lib} className="chip accent">
+                              {lib}
+                            </span>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <ProvenanceCard provenance={cdef.provenance} />
+                </>
+              )}
+            </>
+          );
+        })()}
+
+        {selection.kind === "wire" && (() => {
+          const wire = project.schematic.wires.find((w) => w.id === selection.wireId);
+          if (!wire) {
+            return <div className="empty-hint">Fio não encontrado no esquema.</div>;
+          }
+          return (
+            <>
+              <div className="inspector-hero">
+                <div className="hero-title">
+                  <Cable size={16} />
+                  <span>Ligação Elétrica</span>
+                </div>
+                <span className="mono muted">
+                  {wire.from_node}.{wire.from_terminal} ↔ {wire.to_node}.{wire.to_terminal}
+                </span>
+              </div>
+
+              <div className="inspector-card">
+                <div className="card-title">Estado da Ligação (Seção 9)</div>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={wire.physical_verified}
+                    onChange={(e) =>
+                      void onUpdateWire(wire.id, { physical_verified: e.target.checked })
+                    }
+                  />
+                  <span>Conexão física montada e verificada na bancada</span>
+                </label>
+                <p className="card-note">
+                  {wire.physical_verified
+                    ? "Fio confirmado fisicamente na montagem real."
+                    : "Apenas desenhado/planejado no projeto; ainda não confirmado no hardware físico."}
+                </p>
+
+                <label className="field">
+                  <span>Rótulo da Net</span>
+                  <input
+                    type="text"
+                    value={wire.net_label}
+                    placeholder="ex.: NET_LED, I2C_SDA, 3V3"
+                    onChange={(e) =>
+                      void onUpdateWire(wire.id, { net_label: e.target.value })
+                    }
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Tipo de fio</span>
+                  <select
+                    value={wire.wire_kind}
+                    onChange={(e) =>
+                      void onUpdateWire(wire.id, { wire_kind: e.target.value })
+                    }
+                  >
+                    <option value="signal">Sinal (GPIO / Barramento)</option>
+                    <option value="power">Alimentação (3V3 / 5V)</option>
+                    <option value="gnd">Terra (GND)</option>
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>Notas de montagem</span>
+                  <textarea
+                    rows={2}
+                    value={wire.notes}
+                    onChange={(e) =>
+                      void onUpdateWire(wire.id, { notes: e.target.value })
+                    }
+                  />
+                </label>
               </div>
             </>
           );

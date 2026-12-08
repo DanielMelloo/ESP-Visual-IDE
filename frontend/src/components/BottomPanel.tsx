@@ -41,6 +41,7 @@ interface BottomPanelProps {
   onUpload: () => Promise<void>;
   onSelect: (target: SelectionTarget) => void;
   onFocusBlock: (graphId: string, nodeId?: string) => void;
+  onOpenSchematic: (componentInstanceId?: string) => void;
 }
 
 export const BottomPanel: React.FC<BottomPanelProps> = ({
@@ -58,6 +59,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   onUpload,
   onSelect,
   onFocusBlock,
+  onOpenSchematic,
 }) => {
   const [serialStatus, setSerialStatus] = useState<SerialStatus>({
     connected: false,
@@ -89,6 +91,14 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   const jumpToDiagnostic = (diag: Diagnostic) => {
     if (diag.graph_id) {
       onFocusBlock(diag.graph_id, diag.node_id ?? undefined);
+      return;
+    }
+    if (diag.target_kind === "component") {
+      onOpenSchematic(diag.target_id ?? undefined);
+      return;
+    }
+    if (diag.target_kind === "schematic") {
+      onOpenSchematic();
       return;
     }
     if (diag.gpio !== null && diag.gpio !== undefined) {

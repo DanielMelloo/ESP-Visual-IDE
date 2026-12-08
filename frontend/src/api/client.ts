@@ -5,11 +5,14 @@ import type {
   BuildEnvironmentResponse,
   BuildResult,
   CodegenPreviewResponse,
+  ComponentDefinition,
   DataType,
   GpioConfig,
   GraphEdge,
   LoadedPackage,
   ProjectFeatures,
+  SchematicNode,
+  SchematicWire,
   SerialStatus,
   WorkspaceSnapshot,
 } from "../types/ide";
@@ -35,6 +38,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const ideApi = {
   getWorkspace: () => request<WorkspaceSnapshot>("/api/workspace"),
   getBlockCatalog: () => request<BlockDefinition[]>("/api/blocks/catalog"),
+  listComponents: () => request<ComponentDefinition[]>("/api/components"),
   listBoards: () => request<BoardDefinition[]>("/api/hardware/boards"),
   listPackages: () =>
     request<{ packages: LoadedPackage[]; errors: string[] }>("/api/packages"),
@@ -161,4 +165,41 @@ export const ideApi = {
     }),
   clearSerial: () =>
     request<SerialStatus>("/api/serial/clear", { method: "POST" }),
+
+  // Phase 4: Components & Electrical Schematic
+  addComponent: (payload: {
+    component_id: string;
+    name?: string;
+    gpio_bindings?: Record<string, number>;
+    add_to_schematic?: boolean;
+  }) =>
+    request<WorkspaceSnapshot>("/api/project/components", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateComponent: (
+    instanceId: string,
+    payload: { name?: string; gpio_bindings?: Record<string, number>; notes?: string }
+  ) =>
+    request<WorkspaceSnapshot>(`/api/project/components/${instanceId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteComponent: (instanceId: string) =>
+    request<WorkspaceSnapshot>(`/api/project/components/${instanceId}`, {
+      method: "DELETE",
+    }),
+  updateSchematic: (payload: { nodes: SchematicNode[]; wires: SchematicWire[] }) =>
+    request<WorkspaceSnapshot>("/api/project/schematic", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  updateWire: (
+    wireId: string,
+    payload: { physical_verified?: boolean; net_label?: string; wire_kind?: string; notes?: string }
+  ) =>
+    request<WorkspaceSnapshot>(`/api/project/schematic/wires/${wireId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 };

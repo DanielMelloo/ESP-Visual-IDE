@@ -25,6 +25,7 @@ interface ProjectTreeProps {
   activeGraphId: string;
   onSelect: (target: SelectionTarget) => void;
   onOpenGraph: (graphId: string) => void;
+  onOpenSchematic: (componentInstanceId?: string) => void;
   onNotifySection?: (message: string) => void;
 }
 
@@ -91,12 +92,14 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
   activeGraphId,
   onSelect,
   onOpenGraph,
+  onOpenSchematic,
   onNotifySection,
 }) => {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     "project:root": true,
     "section:gpios": true,
+    "section:components": true,
     "section:variables": true,
   });
 
@@ -121,6 +124,13 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
       node.kind === "variable" &&
       selection.kind === "variable" &&
       node.target_id === selection.variableId
+    ) {
+      return true;
+    }
+    if (
+      node.kind === "component" &&
+      selection.kind === "component" &&
+      node.target_id === selection.instanceId
     ) {
       return true;
     }
@@ -149,6 +159,14 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
     }
     if (node.kind === "variable" && node.target_id) {
       onSelect({ kind: "variable", variableId: node.target_id });
+      return;
+    }
+    if (node.kind === "component" && node.target_id) {
+      onOpenSchematic(node.target_id);
+      return;
+    }
+    if (node.kind === "schematic") {
+      onOpenSchematic();
       return;
     }
     if (node.kind.startsWith("graph_") && node.target_id) {

@@ -121,11 +121,46 @@ class ProjectGraphs(BaseModel):
     functions: list[GraphContainer] = Field(default_factory=list)
 
 
-class SchematicModel(BaseModel):
-    """Structured schematic representation (populated in Phase 4)."""
+class SchematicNodeKind(str, Enum):
+    BOARD = "board"
+    COMPONENT = "component"
+    POWER_RAIL = "power_rail"
+    GND_RAIL = "gnd_rail"
 
-    nodes: list[dict[str, Any]] = Field(default_factory=list)
-    wires: list[dict[str, Any]] = Field(default_factory=list)
+
+class SchematicNode(BaseModel):
+    """Element placed on the integrated electrical schematic canvas."""
+
+    id: str
+    kind: SchematicNodeKind
+    label: str
+    component_instance_id: str | None = None
+    voltage_v: float | None = None
+    position: NodePosition = Field(default_factory=NodePosition)
+
+
+class SchematicWire(BaseModel):
+    """Electrical connection distinguishing a planned drawing wire from a physically verified wire."""
+
+    id: str
+    from_node: str
+    from_terminal: str
+    to_node: str
+    to_terminal: str
+    wire_kind: str = Field(default="signal", description="signal, power, gnd")
+    net_label: str = ""
+    physical_verified: bool = Field(
+        default=False,
+        description="False = planned in schematic; True = physically wired & verified by user.",
+    )
+    notes: str = ""
+
+
+class SchematicModel(BaseModel):
+    """Structured schematic representation (Phase 4)."""
+
+    nodes: list[SchematicNode] = Field(default_factory=list)
+    wires: list[SchematicWire] = Field(default_factory=list)
 
 
 class ProjectFeatures(BaseModel):
@@ -188,6 +223,12 @@ class ProjectModel(BaseModel):
         for var in self.variables:
             if var.id == variable_id:
                 return var
+        return None
+
+    def get_component_instance(self, instance_id: str) -> ProjectComponentInstance | None:
+        for comp in self.components:
+            if comp.id == instance_id:
+                return comp
         return None
 
 

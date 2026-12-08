@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "id": "solomon.oled-ssd1306-i2c",
+  "name": "Display OLED 0.96\" SSD1306 (I2C)",
+  "manufacturer": "Solomon Systech",
+  "model": "SSD1306-128x64-I2C",
+  "category": "display",
+  "symbol": "display",
+  "description": "Display gráfico monocromático 128×64 via barramento I2C (endereço padrão 0x3C). No ESP32, pinos I2C padrão: GPIO21 (SDA) e GPIO22 (SCL).",
+  "terminals": [
+    { "id": "vcc", "label": "VCC (3V3)", "kind": "power", "polarity": "positive", "required": true },
+    { "id": "gnd", "label": "GND", "kind": "gnd", "polarity": "negative", "required": true },
+    { "id": "scl", "label": "SCL", "kind": "i2c_scl", "polarity": null, "required": true },
+    { "id": "sda", "label": "SDA", "kind": "i2c_sda", "polarity": null, "required": true }
+  ],
+  "electrical_limits": {
+    "min_voltage_v": 3.0,
+    "max_voltage_v": 3.6,
+    "nominal_voltage_v": 3.3,
+    "typical_current_ma": 15.0,
+    "max_current_ma": 25.0
+  },
+  "wiring_notes": [
+    "Conecte SDA ao GPIO21 e SCL ao GPIO22 (padrão Arduino ESP32).",
+    "Alimente preferencialmente em 3V3 para compatibilidade lógica."
+  ],
+  "required_libraries": [
+    "adafruit/Adafruit SSD1306@^2.5.13",
+    "adafruit/Adafruit GFX Library@^1.11.11"
+  ],
+  "provenance": {
+    "source": "Solomon Systech SSD1306 Datasheet Rev 1.1",
+    "version": "1.1",
+    "verification_status": "confirmed"
+  }
+}

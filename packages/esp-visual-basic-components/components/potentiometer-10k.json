@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "id": "generic.potentiometer-10k",
+  "name": "Potenciômetro Linear 10 kΩ",
+  "manufacturer": "Generic",
+  "model": "POT-B10K",
+  "category": "sensor",
+  "symbol": "potentiometer",
+  "description": "Divisor de tensão analógico linear de 10 kΩ. Alimente em 3.3V para leitura segura no ADC de 12 bits do ESP32.",
+  "terminals": [
+    { "id": "vcc", "label": "VCC (3V3)", "kind": "power", "polarity": "positive", "required": true },
+    { "id": "wiper", "label": "OUT (ADC)", "kind": "analog", "polarity": null, "required": true },
+    { "id": "gnd", "label": "GND", "kind": "gnd", "polarity": "negative", "required": true }
+  ],
+  "electrical_limits": {
+    "min_voltage_v": 0.0,
+    "max_voltage_v": 3.3,
+    "nominal_voltage_v": 3.3,
+    "typical_current_ma": 0.33,
+    "resistance_ohms": 10000.0
+  },
+  "wiring_notes": [
+    "NUNCA alimente o potenciômetro em 5V (VIN) quando o terminal central (OUT) estiver ligado a um ADC do ESP32 (máx. 3.3V)."
+  ],
+  "required_libraries": [],
+  "provenance": {
+    "source": "Standard Linear Rotary Potentiometer 10kΩ + ESP32 ADC Limits",
+    "version": "1.0",
+    "verification_status": "confirmed"
+  }
+}
